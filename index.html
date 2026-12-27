@@ -181,7 +181,7 @@
             📋 Tablero CRM
           </button>
           <button onclick="setView('map')" id="tab-map" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
-            🛡️ Mapa ReNaBaP
+            🗺️ Mapa Unificado
           </button>
           <button onclick="setView('brain')" id="tab-brain" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
             🧠 Aprendizaje & Estrategia (<span id="count-discards">0</span>)
@@ -298,18 +298,30 @@
         <div class="grid grid-cols-1 md:grid-cols-5 gap-3 min-w-[980px] md:min-w-0" id="kanban-columns"></div>
       </section>
 
-      <!-- VIEW 2B: INTERACTIVE RENABAP MAP & ADDRESS VERIFIER -->
+      <!-- VIEW 2B: UNIFIED MAP + RENABAP + LIVE FILTERS -->
       <section id="view-map" class="hidden space-y-4">
         <div class="card-surface rounded-2xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
-              <h2 class="text-base font-extrabold">🛡️ Mapa Oficial ReNaBaP (Barrios Populares / Villas Zona Norte)</h2>
-              <p class="text-xs muted-text">Los polígonos rojos son los <strong>314 barrios populares oficiales del ReNaBaP</strong> en Zona Norte. El buscador excluye automáticamente propiedades adentro o enfrente (≤ 160 m).</p>
+              <h2 class="text-base font-extrabold">🗺️ Mapa Unificado de Propiedades + Capa ReNaBaP</h2>
+              <p class="text-xs muted-text">Ves en un solo lugar las propiedades filtradas arriba (<span id="map-visible-count" class="font-bold">0</span> visibles), Swiss Medical Nordelta y los 352 polígonos ReNaBaP.</p>
             </div>
+            <button type="button" id="btn-toggle-renabap" onclick="toggleRenabapLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
+              🔴 Ocultar zonas ReNaBaP
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] mb-3 px-2 py-1.5 rounded-xl soft-surface">
+            <span>🩺 <strong>Swiss Medical</strong> (Nordelta)</span>
+            <span>🟢 <strong>Match Lara+Lucas</strong></span>
+            <span>🏆 <strong>Dueño Directo</strong></span>
+            <span>🔵 <strong>Inmobiliaria</strong></span>
+            <span>⭕ <em>Borde punteado = ubicación aprox. por localidad</em></span>
+            <span>🟥 <strong>Polígono ReNaBaP</strong></span>
           </div>
 
           <form onsubmit="checkCustomAddressOnMap(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 my-3 text-xs">
-            <input id="map-addr-input" type="text" required placeholder="Ej: Patricios 1400 o Uruguay 473"
+            <input id="map-addr-input" type="text" required placeholder="Verificar calle antes de visitar (ej: Patricios 1400)"
               class="sm:col-span-2 rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
             <select id="map-partido-input" class="rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">
               <option value="Tigre">Partido de Tigre (Benavídez / Pacheco / Rincón / Torcuato)</option>
@@ -317,12 +329,12 @@
               <option value="Escobar">Partido de Escobar (Ing. Maschwitz)</option>
             </select>
             <button type="submit" class="rounded-xl px-4 py-2 font-bold" style="background: var(--brand); color: var(--brand-fg);">
-              🛡️ Chequear Dirección
+              🛡️ Chequear en Mapa
             </button>
           </form>
 
           <div id="map-check-result" class="hidden rounded-xl p-3 text-xs font-bold mb-3"></div>
-          <div id="renabap-map-box" class="w-full rounded-2xl border overflow-hidden" style="height: 520px; border-color: var(--border);"></div>
+          <div id="renabap-map-box" class="w-full rounded-2xl border overflow-hidden" style="height: 560px; border-color: var(--border);"></div>
         </div>
       </section>
 
@@ -850,7 +862,7 @@
       document.getElementById("view-map").classList.toggle("hidden", v !== "map");
       document.getElementById("view-brain").classList.toggle("hidden", v !== "brain");
       document.getElementById("view-alerts").classList.toggle("hidden", v !== "alerts");
-      document.getElementById("filters-bar").classList.toggle("hidden", v === "alerts" || v === "brain" || v === "map");
+      document.getElementById("filters-bar").classList.toggle("hidden", v === "alerts" || v === "brain");
       if (v === "map") initOrRefreshRenabapMap();
       renderAll();
     }
@@ -1750,6 +1762,10 @@
         renderKanban(kanbanFiltered);
       }
 
+      if (currentView === "map") {
+        initOrRefreshRenabapMap();
+      }
+
       if (currentView === "brain") {
         renderBrainTab();
       }
@@ -1766,7 +1782,23 @@
     let renabapRings = [];
     let leafletMap = null;
     let leafletMarkersLayer = null;
+    let renabapGeoLayer = null;
+    let renabapVisible = true;
     let customPinMarker = null;
+
+    function toggleRenabapLayer() {
+      if (!leafletMap || !renabapGeoLayer) return;
+      const btn = document.getElementById("btn-toggle-renabap");
+      if (renabapVisible) {
+        leafletMap.removeLayer(renabapGeoLayer);
+        renabapVisible = false;
+        if (btn) btn.textContent = "⭕ Mostrar zonas ReNaBaP";
+      } else {
+        renabapGeoLayer.addTo(leafletMap);
+        renabapVisible = true;
+        if (btn) btn.textContent = "🔴 Ocultar zonas ReNaBaP";
+      }
+    }
 
     async function ensureRenabapLoaded() {
       if (renabapGeoJson) return renabapGeoJson;
@@ -1892,6 +1924,7 @@
           address: addr,
           lat: geo.lat,
           lon: geo.lon,
+          geo_precision: "exact",
           renabap_dist_m: check.dist_m,
           renabap_nearest: check.nearest
         }, false);
@@ -1918,33 +1951,65 @@
           attribution: "© OpenStreetMap · Polígonos oficiales ReNaBaP"
         }).addTo(leafletMap);
 
-        L.geoJSON(geo, {
-          style: { color: "#DC2626", weight: 2, fillColor: "#EF4444", fillOpacity: 0.42 },
+        renabapGeoLayer = L.geoJSON(geo, {
+          style: { color: "#DC2626", weight: 2, fillColor: "#EF4444", fillOpacity: 0.36 },
           onEachFeature: (feat, layer) => {
             const p = feat.properties || {};
             layer.bindPopup(`<strong>🔴 Barrio ReNaBaP: ${escapeHtml(p.nombre_barrio || "")}</strong><br/>${escapeHtml(p.localidad || "")} (${escapeHtml(p.departamento || "")})<br/>Familias aprox.: ${p.familias_aproximadas || "-"}`);
           }
         }).addTo(leafletMap);
 
+        // Anillos orientativos desde Swiss Medical Nordelta (5km y 10km)
+        L.circle([-34.4005, -58.6497], { radius: 5000, color: "#0E746B", weight: 1, dashArray: "5 5", fill: false }).addTo(leafletMap);
+        L.circle([-34.4005, -58.6497], { radius: 10000, color: "#0E746B", weight: 1, dashArray: "5 5", fill: false }).addTo(leafletMap);
+
         // Pin fijo Swiss Medical Nordelta
         L.circleMarker([-34.4005, -58.6497], {
-          radius: 9, color: "#065F46", weight: 3, fillColor: "#10B981", fillOpacity: 1
-        }).addTo(leafletMap).bindPopup("<strong>🩺 Swiss Medical Nordelta</strong><br/>Av. de los Lagos 2485");
+          radius: 10, color: "#FFFFFF", weight: 3, fillColor: "#10B981", fillOpacity: 1
+        }).addTo(leafletMap).bindPopup("<strong>🩺 Swiss Medical Nordelta</strong><br/>Av. de los Lagos 2485 (Destino Lara)");
 
         leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
       }
 
       setTimeout(() => leafletMap.invalidateSize(), 120);
       leafletMarkersLayer.clearLayers();
-      for (const it of (appData.listings || [])) {
-        if (it.stage === "descartado" || it.lat == null || it.lon == null) continue;
-        const color = isCoupleMatch(it) ? "#16A34A" : "#0E746B";
+      const mapItems = getFilteredListings();
+      const cntEl = document.getElementById("map-visible-count");
+      let shown = 0;
+
+      for (const it of mapItems) {
+        if (it.lat == null || it.lon == null) continue;
+        shown += 1;
+        const match = isCoupleMatch(it);
+        const isExact = it.geo_precision === "exact";
+        const fillColor = match ? "#16A34A" : (it.is_direct_owner ? "#F59E0B" : "#0284C7");
         const m = L.circleMarker([Number(it.lat), Number(it.lon)], {
-          radius: 7, color: "#FFFFFF", weight: 2, fillColor: color, fillOpacity: 0.95
+          radius: match ? 9 : 7,
+          color: "#FFFFFF",
+          weight: 2,
+          dashArray: isExact ? null : "3 3",
+          fillColor,
+          fillOpacity: isExact ? 0.95 : 0.78
         });
-        m.bindPopup(`<strong>${escapeHtml(it.title)}</strong><br/>${fmtArs(it.total_ars)}/mes · ${escapeHtml(it.zone)}<br/>ReNaBaP: ${it.renabap_dist_m}m<br/><button onclick="openDetailModal('${it.id}')" style="margin-top:4px;text-decoration:underline;font-weight:bold;">Abrir ficha en CRM</button>`);
+        const thumb = Array.isArray(it.images) && it.images.length ? `<img src="${it.images[0]}" referrerpolicy="no-referrer" style="width:100%;height:96px;object-fit:cover;border-radius:8px;margin-bottom:6px;" />` : "";
+        const fuel = estimateMonthlyFuelArs(it.commute_drive_min);
+        const renText = it.renabap_dist_m != null ? `🛡️ ReNaBaP: ${it.renabap_dist_m}m` : `📍 Zona aprox. (${escapeHtml(it.zone)})`;
+        m.bindPopup(`
+          <div style="width:225px;font-family:Inter,sans-serif;font-size:12px;">
+            ${thumb}
+            <div style="font-weight:800;color:#0E746B;font-size:14px;">${fmtArs(it.total_ars)}/mes <span style="font-weight:500;color:#64748B;font-size:11px;">(c/GNC ~${fmtArs(Number(it.total_ars) + fuel)})</span></div>
+            <div style="font-weight:700;margin:2px 0;line-height:1.25;">${escapeHtml(it.title)}</div>
+            <div style="color:#475569;font-size:11px;margin-bottom:6px;">${typeBadge(it.property_type)} · ${escapeHtml(it.zone)} · ~${it.commute_drive_min}m · ${renText}</div>
+            <div style="display:flex;gap:6px;">
+              <button onclick="openDetailModal('${it.id}')" style="flex:1;background:#0E746B;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-weight:700;cursor:pointer;">Ver ficha</button>
+              <button onclick="voteProperty('${it.id}', 1, event)" style="background:#FDF2F8;border:1px solid #EC4899;border-radius:6px;padding:4px 8px;cursor:pointer;">❤️</button>
+              <button onclick="openDiscardModal('${it.id}', event)" style="background:#FEE2E2;border:1px solid #EF4444;border-radius:6px;padding:4px 8px;cursor:pointer;">🗑️</button>
+            </div>
+          </div>
+        `);
         m.addTo(leafletMarkersLayer);
       }
+      if (cntEl) cntEl.textContent = shown;
     }
 
     async function checkCustomAddressOnMap(e) {
