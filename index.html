@@ -303,12 +303,20 @@
         <div class="card-surface rounded-2xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
-              <h2 class="text-base font-extrabold">🗺️ Mapa Unificado de Propiedades + Capa ReNaBaP</h2>
-              <p class="text-xs muted-text">Ves en un solo lugar las propiedades filtradas arriba (<span id="map-visible-count" class="font-bold">0</span> visibles), Swiss Medical Nordelta y los 352 polígonos ReNaBaP.</p>
+              <h2 class="text-base font-extrabold">🗺️ Mapa Unificado de Propiedades + ReNaBaP + Riesgo Hídrico</h2>
+              <p class="text-xs muted-text">Ves en un solo lugar las propiedades filtradas arriba (<span id="map-visible-count" class="font-bold">0</span> visibles), Swiss Medical Nordelta, los 352 polígonos ReNaBaP y la capa hídrica oficial del IGN.</p>
             </div>
-            <button type="button" id="btn-toggle-renabap" onclick="toggleRenabapLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
-              🔴 Ocultar zonas ReNaBaP
-            </button>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" id="btn-toggle-renabap" onclick="toggleRenabapLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
+                🔴 Ocultar ReNaBaP
+              </button>
+              <button type="button" id="btn-toggle-flood" onclick="toggleFloodLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
+                🌊 Ocultar Riesgo Hídrico
+              </button>
+              <a href="https://riesgohidrico.ada.gba.gov.ar/inicio/mapas-de-peligrosidad-lujan/" target="_blank" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold hover:opacity-80">
+                💧 Mapa ADA Cuenca Luján ↗
+              </a>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-3 text-[11px] mb-3 px-2 py-1.5 rounded-xl soft-surface">
@@ -1783,7 +1791,9 @@
     let leafletMap = null;
     let leafletMarkersLayer = null;
     let renabapGeoLayer = null;
+    let floodWmsLayer = null;
     let renabapVisible = true;
+    let floodVisible = true;
     let customPinMarker = null;
 
     function toggleRenabapLayer() {
@@ -1792,11 +1802,25 @@
       if (renabapVisible) {
         leafletMap.removeLayer(renabapGeoLayer);
         renabapVisible = false;
-        if (btn) btn.textContent = "⭕ Mostrar zonas ReNaBaP";
+        if (btn) btn.textContent = "⭕ Mostrar ReNaBaP";
       } else {
         renabapGeoLayer.addTo(leafletMap);
         renabapVisible = true;
-        if (btn) btn.textContent = "🔴 Ocultar zonas ReNaBaP";
+        if (btn) btn.textContent = "🔴 Ocultar ReNaBaP";
+      }
+    }
+
+    function toggleFloodLayer() {
+      if (!leafletMap || !floodWmsLayer) return;
+      const btn = document.getElementById("btn-toggle-flood");
+      if (floodVisible) {
+        leafletMap.removeLayer(floodWmsLayer);
+        floodVisible = false;
+        if (btn) btn.textContent = "💧 Mostrar Riesgo Hídrico";
+      } else {
+        floodWmsLayer.addTo(leafletMap);
+        floodVisible = true;
+        if (btn) btn.textContent = "🌊 Ocultar Riesgo Hídrico";
       }
     }
 
@@ -1956,9 +1980,18 @@
 
       if (!leafletMap) {
         leafletMap = L.map("renabap-map-box").setView([-34.415, -58.65], 12);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 18,
-          attribution: "© OpenStreetMap · Polígonos oficiales ReNaBaP"
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+          maxZoom: 19,
+          subdomains: "abcd",
+          attribution: "© CartoDB · © OpenStreetMap · ReNaBaP & IGN Riesgo Hídrico"
+        }).addTo(leafletMap);
+
+        // Capa oficial IGN: Amenazas hidrometeorológicas SINAGIR + Ríos/Arroyos + Espejos de agua
+        floodWmsLayer = L.tileLayer.wms("https://riesgo.ign.gob.ar/geoserver/amenazas_fenomenos_de_origen_hidrometeorologico/wms", {
+          layers: "sinagir_amenazas_hidrometeorologicas_riesgo,areas_de_aguas_continentales_espejos_de_agua,lineas_de_aguas_continentales_perenne,lineas_de_aguas_continentales_intermitentes",
+          format: "image/png",
+          transparent: true,
+          opacity: 0.48
         }).addTo(leafletMap);
 
         // Anillos orientativos desde Swiss Medical Nordelta (5km y 10km)
