@@ -310,6 +310,9 @@
               <button type="button" id="btn-toggle-renabap" onclick="toggleRenabapLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
                 🔴 Ocultar ReNaBaP
               </button>
+              <button type="button" id="btn-toggle-danger" onclick="toggleDangerLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
+                ⚠️ Ocultar Barrios Danger
+              </button>
               <button type="button" id="btn-toggle-flood" onclick="toggleFloodLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
                 🌊 Ocultar Riesgo Hídrico
               </button>
@@ -324,8 +327,9 @@
             <span>🟢 <strong>Match Lara+Lucas</strong></span>
             <span>🏆 <strong>Dueño Directo</strong></span>
             <span>🔵 <strong>Inmobiliaria</strong></span>
-            <span>⭕ <em>Borde punteado = ubicación aprox. por localidad</em></span>
-            <span>🟥 <strong>Polígono ReNaBaP</strong></span>
+            <span>🟥 <strong>ReNaBaP (Villas)</strong></span>
+            <span>🟣 <strong>Barrios Danger</strong></span>
+            <span>🌊 <strong>Riesgo Hídrico</strong></span>
           </div>
 
           <form onsubmit="checkCustomAddressOnMap(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 my-3 text-xs">
@@ -1791,10 +1795,24 @@
     let leafletMap = null;
     let leafletMarkersLayer = null;
     let renabapGeoLayer = null;
+    let dangerLayer = null;
     let floodWmsLayer = null;
     let renabapVisible = true;
+    let dangerVisible = true;
     let floodVisible = true;
     let customPinMarker = null;
+
+    const DANGER_ZONES = [
+      { name: "Las Tunas / Ricardo Rojas (Límite Pacheco)", lat: -34.4690, lon: -58.6680, r: 950, note: "Zona fabril / asentamiento extenso — evitar cuadras internas." },
+      { name: "Barrio La Bota (Benavídez Norte / Límite Garín)", lat: -34.3985, lon: -58.7115, r: 750, note: "Calles de tierra y baja iluminación nocturna." },
+      { name: "San Jorge / Alte. Brown (Don Torcuato / Troncos)", lat: -34.4770, lon: -58.6220, r: 800, note: "Límite con Malvinas / zona poco iluminada de noche." },
+      { name: "Barrio El Garrote (Tigre Centro / Vías)", lat: -34.4260, lon: -58.5910, r: 420, note: "Sector ribereño y entorno vía férrea." },
+      { name: "San Cayetano / La Paloma (Rincón - Troncos)", lat: -34.4355, lon: -58.6130, r: 520, note: "Entorno arroyo y pasajes angostos." },
+      { name: "Virreyes Oeste (Oeste de Panamericana / SF)", lat: -34.4640, lon: -58.5740, r: 950, note: "Sector al oeste de Acceso Tigre; chequear cuadra exacta." },
+      { name: "Garín Centro-Oeste / Cri Cri (Escobar Sur)", lat: -34.4160, lon: -58.7420, r: 900, note: "Límite sur de Maschwitz / calles periféricas." },
+      { name: "Maschwitz Periferia Oeste (Calle de tierra)", lat: -34.3895, lon: -58.7580, r: 750, note: "Alejado de Panamericana; menor patrullaje nocturno." },
+      { name: "La Cava (Beccar / San Isidro Oeste)", lat: -34.4785, lon: -58.5390, r: 700, note: "Referencia zona sur." }
+    ];
 
     function toggleRenabapLayer() {
       if (!leafletMap || !renabapGeoLayer) return;
@@ -1807,6 +1825,20 @@
         renabapGeoLayer.addTo(leafletMap);
         renabapVisible = true;
         if (btn) btn.textContent = "🔴 Ocultar ReNaBaP";
+      }
+    }
+
+    function toggleDangerLayer() {
+      if (!leafletMap || !dangerLayer) return;
+      const btn = document.getElementById("btn-toggle-danger");
+      if (dangerVisible) {
+        leafletMap.removeLayer(dangerLayer);
+        dangerVisible = false;
+        if (btn) btn.textContent = "🟣 Mostrar Barrios Danger";
+      } else {
+        dangerLayer.addTo(leafletMap);
+        dangerVisible = true;
+        if (btn) btn.textContent = "⚠️ Ocultar Barrios Danger";
       }
     }
 
@@ -1980,10 +2012,9 @@
 
       if (!leafletMap) {
         leafletMap = L.map("renabap-map-box").setView([-34.415, -58.65], 12);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
           maxZoom: 19,
-          subdomains: "abcd",
-          attribution: "© CartoDB · © OpenStreetMap · ReNaBaP & IGN Riesgo Hídrico"
+          attribution: "© Esri · ReNaBaP · IGN Riesgo Hídrico"
         }).addTo(leafletMap);
 
         // Capa oficial IGN: Amenazas hidrometeorológicas SINAGIR + Ríos/Arroyos + Espejos de agua
@@ -1991,8 +2022,21 @@
           layers: "sinagir_amenazas_hidrometeorologicas_riesgo,areas_de_aguas_continentales_espejos_de_agua,lineas_de_aguas_continentales_perenne,lineas_de_aguas_continentales_intermitentes",
           format: "image/png",
           transparent: true,
-          opacity: 0.48
+          opacity: 0.42
         }).addTo(leafletMap);
+
+        // Capa Barrios Danger (precaución nocturna / entorno)
+        dangerLayer = L.layerGroup().addTo(leafletMap);
+        for (const dz of DANGER_ZONES) {
+          L.circle([dz.lat, dz.lon], {
+            radius: dz.r,
+            color: "#9333EA",
+            weight: 2,
+            dashArray: "4 4",
+            fillColor: "#A855F7",
+            fillOpacity: 0.24
+          }).addTo(dangerLayer).bindPopup(`<strong>⚠️ Zona Danger / Precaución: ${escapeHtml(dz.name)}</strong><br/><span style="font-size:11px;">${escapeHtml(dz.note)}</span>`);
+        }
 
         // Anillos orientativos desde Swiss Medical Nordelta (5km y 10km)
         L.circle([-34.4005, -58.6497], { radius: 5000, color: "#0E746B", weight: 1, dashArray: "5 5", fill: false }).addTo(leafletMap);
