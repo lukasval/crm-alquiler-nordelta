@@ -311,10 +311,10 @@
                 🔴 Ocultar ReNaBaP
               </button>
               <button type="button" id="btn-toggle-danger" onclick="toggleDangerLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
-                ⚠️ Ocultar Barrios Danger
+                ⚠️ Ocultar Zonas de Precaución
               </button>
               <button type="button" id="btn-toggle-flood" onclick="toggleFloodLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
-                🌊 Ocultar Riesgo Hídrico
+                🌊 Ocultar Zonas Hídricas
               </button>
               <a href="https://riesgohidrico.ada.gba.gov.ar/inicio/mapas-de-peligrosidad-lujan/" target="_blank" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold hover:opacity-80">
                 💧 Mapa ADA Cuenca Luján ↗
@@ -328,8 +328,8 @@
             <span>🏆 <strong>Dueño Directo</strong></span>
             <span>🔵 <strong>Inmobiliaria</strong></span>
             <span>🟥 <strong>ReNaBaP (Villas)</strong></span>
-            <span>🟣 <strong>Barrios Danger</strong></span>
-            <span>🌊 <strong>Riesgo Hídrico</strong></span>
+            <span>🟣 <strong>Zonas de Precaución</strong></span>
+            <span>🌊 <strong>Arroyos, Bañados y Riberas</strong></span>
           </div>
 
           <form onsubmit="checkCustomAddressOnMap(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 my-3 text-xs">
@@ -1802,16 +1802,37 @@
     let floodVisible = true;
     let customPinMarker = null;
 
-    const DANGER_ZONES = [
-      { name: "Las Tunas / Ricardo Rojas (Límite Pacheco)", lat: -34.4690, lon: -58.6680, r: 950, note: "Zona fabril / asentamiento extenso — evitar cuadras internas." },
-      { name: "Barrio La Bota (Benavídez Norte / Límite Garín)", lat: -34.3985, lon: -58.7115, r: 750, note: "Calles de tierra y baja iluminación nocturna." },
-      { name: "San Jorge / Alte. Brown (Don Torcuato / Troncos)", lat: -34.4770, lon: -58.6220, r: 800, note: "Límite con Malvinas / zona poco iluminada de noche." },
-      { name: "Barrio El Garrote (Tigre Centro / Vías)", lat: -34.4260, lon: -58.5910, r: 420, note: "Sector ribereño y entorno vía férrea." },
-      { name: "San Cayetano / La Paloma (Rincón - Troncos)", lat: -34.4355, lon: -58.6130, r: 520, note: "Entorno arroyo y pasajes angostos." },
-      { name: "Virreyes Oeste (Oeste de Panamericana / SF)", lat: -34.4640, lon: -58.5740, r: 950, note: "Sector al oeste de Acceso Tigre; chequear cuadra exacta." },
-      { name: "Garín Centro-Oeste / Cri Cri (Escobar Sur)", lat: -34.4160, lon: -58.7420, r: 900, note: "Límite sur de Maschwitz / calles periféricas." },
-      { name: "Maschwitz Periferia Oeste (Calle de tierra)", lat: -34.3895, lon: -58.7580, r: 750, note: "Alejado de Panamericana; menor patrullaje nocturno." },
-      { name: "La Cava (Beccar / San Isidro Oeste)", lat: -34.4785, lon: -58.5390, r: 700, note: "Referencia zona sur." }
+    const CAUTION_POLYGONS = [
+      {
+        name: "Las Tunas / Ricardo Rojas (Límite Pacheco - Talar)",
+        note: "Sector delimitado por Av. Henry Ford, Ruta 197, Arroyo Las Tunas y Colectora Oeste: entorno fabril y pasajes internos a evitar de noche.",
+        coords: [[-34.4615, -58.6805], [-34.4585, -58.6590], [-34.4745, -58.6565], [-34.4765, -58.6780]]
+      },
+      {
+        name: "Barrio La Bota (Benavídez Norte / Límite Garín)",
+        note: "Sector al norte de Ruta 27 / Av. Benavídez hacia las vías: calles de tierra y menor iluminación.",
+        coords: [[-34.3935, -58.7185], [-34.3930, -58.7025], [-34.4035, -58.7035], [-34.4040, -58.7195]]
+      },
+      {
+        name: "San Jorge / Alte. Brown (Don Torcuato - Troncos)",
+        note: "Perímetro sobre límite con Malvinas Argentinas / Ruta 202: chequear iluminación y salida directa.",
+        coords: [[-34.4715, -58.6305], [-34.4715, -58.6135], [-34.4825, -58.6140], [-34.4820, -58.6310]]
+      },
+      {
+        name: "El Garrote (Tigre Centro - Borde Río Tigre)",
+        note: "Triángulo ribereño entre Río Tigre, Canal San Fernando y vías.",
+        coords: [[-34.4225, -58.5945], [-34.4225, -58.5875], [-34.4285, -58.5880], [-34.4280, -58.5950]]
+      },
+      {
+        name: "Virreyes Oeste (Oeste de Panamericana / San Fernando)",
+        note: "Franja al oeste de Acceso Tigre entre Av. Avellaneda y Ruta 202; verificar cuadra exacta.",
+        coords: [[-34.4555, -58.5835], [-34.4555, -58.5655], [-34.4720, -58.5660], [-34.4715, -58.5840]]
+      },
+      {
+        name: "Periferia Oeste Maschwitz / Límite Garín",
+        note: "Sectores alejados de Panamericana y Ruta 26 con calles de tierra y menor patrullaje nocturno.",
+        coords: [[-34.3845, -58.7655], [-34.3845, -58.7495], [-34.3965, -58.7500], [-34.3965, -58.7660]]
+      }
     ];
 
     function toggleRenabapLayer() {
@@ -1834,11 +1855,11 @@
       if (dangerVisible) {
         leafletMap.removeLayer(dangerLayer);
         dangerVisible = false;
-        if (btn) btn.textContent = "🟣 Mostrar Barrios Danger";
+        if (btn) btn.textContent = "🟣 Mostrar Zonas de Precaución";
       } else {
         dangerLayer.addTo(leafletMap);
         dangerVisible = true;
-        if (btn) btn.textContent = "⚠️ Ocultar Barrios Danger";
+        if (btn) btn.textContent = "⚠️ Ocultar Zonas de Precaución";
       }
     }
 
@@ -1848,11 +1869,11 @@
       if (floodVisible) {
         leafletMap.removeLayer(floodWmsLayer);
         floodVisible = false;
-        if (btn) btn.textContent = "💧 Mostrar Riesgo Hídrico";
+        if (btn) btn.textContent = "💧 Mostrar Zonas Hídricas";
       } else {
         floodWmsLayer.addTo(leafletMap);
         floodVisible = true;
-        if (btn) btn.textContent = "🌊 Ocultar Riesgo Hídrico";
+        if (btn) btn.textContent = "🌊 Ocultar Zonas Hídricas";
       }
     }
 
@@ -2017,25 +2038,52 @@
           attribution: "© Esri · ReNaBaP · IGN Riesgo Hídrico"
         }).addTo(leafletMap);
 
-        // Capa oficial IGN: Amenazas hidrometeorológicas SINAGIR + Ríos/Arroyos + Espejos de agua
-        floodWmsLayer = L.tileLayer.wms("https://riesgo.ign.gob.ar/geoserver/amenazas_fenomenos_de_origen_hidrometeorologico/wms", {
-          layers: "sinagir_amenazas_hidrometeorologicas_riesgo,areas_de_aguas_continentales_espejos_de_agua,lineas_de_aguas_continentales_perenne,lineas_de_aguas_continentales_intermitentes",
-          format: "image/png",
-          transparent: true,
-          opacity: 0.42
-        }).addTo(leafletMap);
+        // Capa Hídrica Específica (451 arroyos, ríos, canales y bañados/humedales reales de Zona Norte)
+        floodWmsLayer = L.layerGroup().addTo(leafletMap);
+        const hydroUrls = location.protocol === "file:"
+          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json"]
+          : ["./hidrico_zona_norte.json", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json"];
+        (async () => {
+          for (const hu of hydroUrls) {
+            try {
+              const hr = await fetch(hu);
+              if (hr.ok) {
+                const hgeo = await hr.json();
+                L.geoJSON(hgeo, {
+                  style: (feat) => {
+                    const isWet = feat.properties && feat.properties.kind === "wetland";
+                    return isWet
+                      ? { color: "#0284C7", weight: 1.5, dashArray: "3 3", fillColor: "#38BDF8", fillOpacity: 0.42 }
+                      : { color: "#0284C7", weight: 6, opacity: 0.28 };
+                  },
+                  onEachFeature: (feat, layer) => {
+                    const nm = (feat.properties && feat.properties.name) || "Curso de agua / Bañado";
+                    const kindTxt = (feat.properties && feat.properties.kind === "wetland") ? "Bañado / Humedal" : "Río / Arroyo / Canal (franja ribereña anegable)";
+                    layer.bindPopup(`<strong>🌊 ${escapeHtml(nm)}</strong><br/><span style="font-size:11px;">${kindTxt}</span>`);
+                  }
+                }).addTo(floodWmsLayer);
+                // Trazo fino nítido del cauce encima del buffer
+                L.geoJSON(hgeo, {
+                  filter: (feat) => feat.properties && feat.properties.kind === "waterway",
+                  style: { color: "#0369A1", weight: 1.8, opacity: 0.85 },
+                  interactive: false
+                }).addTo(floodWmsLayer);
+                break;
+              }
+            } catch (e) {}
+          }
+        })();
 
-        // Capa Barrios Danger (precaución nocturna / entorno)
+        // Capa Zonas de Precaución (polígonos sectorizados por límites reales, no círculos)
         dangerLayer = L.layerGroup().addTo(leafletMap);
-        for (const dz of DANGER_ZONES) {
-          L.circle([dz.lat, dz.lon], {
-            radius: dz.r,
-            color: "#9333EA",
+        for (const cz of CAUTION_POLYGONS) {
+          L.polygon(cz.coords, {
+            color: "#7E22CE",
             weight: 2,
-            dashArray: "4 4",
+            dashArray: "5 4",
             fillColor: "#A855F7",
-            fillOpacity: 0.24
-          }).addTo(dangerLayer).bindPopup(`<strong>⚠️ Zona Danger / Precaución: ${escapeHtml(dz.name)}</strong><br/><span style="font-size:11px;">${escapeHtml(dz.note)}</span>`);
+            fillOpacity: 0.22
+          }).addTo(dangerLayer).bindPopup(`<strong>⚠️ Zona de Precaución: ${escapeHtml(cz.name)}</strong><br/><span style="font-size:11px;">${escapeHtml(cz.note)}</span>`);
         }
 
         // Anillos orientativos desde Swiss Medical Nordelta (5km y 10km)
