@@ -1802,8 +1802,19 @@
 
     async function ensureRenabapLoaded() {
       if (renabapGeoJson) return renabapGeoJson;
-      const res = await fetch("./renabap_zona_norte.json");
-      renabapGeoJson = await res.json();
+      const urls = location.protocol === "file:"
+        ? ["https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json"]
+        : ["./renabap_zona_norte.json", "https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json"];
+      for (const u of urls) {
+        try {
+          const res = await fetch(u);
+          if (res.ok) {
+            renabapGeoJson = await res.json();
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!renabapGeoJson) throw new Error("No se pudo cargar la capa ReNaBaP");
       renabapRings = [];
       for (const feat of (renabapGeoJson.features || [])) {
         const p = feat.properties || {};
@@ -1942,21 +1953,12 @@
     async function initOrRefreshRenabapMap() {
       const box = document.getElementById("renabap-map-box");
       if (!box || typeof L === "undefined") return;
-      const geo = await ensureRenabapLoaded();
 
       if (!leafletMap) {
         leafletMap = L.map("renabap-map-box").setView([-34.415, -58.65], 12);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 18,
           attribution: "© OpenStreetMap · Polígonos oficiales ReNaBaP"
-        }).addTo(leafletMap);
-
-        renabapGeoLayer = L.geoJSON(geo, {
-          style: { color: "#DC2626", weight: 2, fillColor: "#EF4444", fillOpacity: 0.36 },
-          onEachFeature: (feat, layer) => {
-            const p = feat.properties || {};
-            layer.bindPopup(`<strong>🔴 Barrio ReNaBaP: ${escapeHtml(p.nombre_barrio || "")}</strong><br/>${escapeHtml(p.localidad || "")} (${escapeHtml(p.departamento || "")})<br/>Familias aprox.: ${p.familias_aproximadas || "-"}`);
-          }
         }).addTo(leafletMap);
 
         // Anillos orientativos desde Swiss Medical Nordelta (5km y 10km)
@@ -1969,6 +1971,19 @@
         }).addTo(leafletMap).bindPopup("<strong>🩺 Swiss Medical Nordelta</strong><br/>Av. de los Lagos 2485 (Destino Lara)");
 
         leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
+
+        // Cargar polígonos ReNaBaP en segundo plano sin bloquear los pines
+        ensureRenabapLoaded().then(geo => {
+          if (!renabapGeoLayer && leafletMap) {
+            renabapGeoLayer = L.geoJSON(geo, {
+              style: { color: "#DC2626", weight: 2, fillColor: "#EF4444", fillOpacity: 0.36 },
+              onEachFeature: (feat, layer) => {
+                const p = feat.properties || {};
+                layer.bindPopup(`<strong>🔴 Barrio ReNaBaP: ${escapeHtml(p.nombre_barrio || "")}</strong><br/>${escapeHtml(p.localidad || "")} (${escapeHtml(p.departamento || "")})<br/>Familias aprox.: ${p.familias_aproximadas || "-"}`);
+              }
+            }).addTo(leafletMap);
+          }
+        }).catch(() => {});
       }
 
       setTimeout(() => leafletMap.invalidateSize(), 120);
