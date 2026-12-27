@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="claro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Lara & Lucas · CRM Mudanza Zona Norte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #F5F2EB;
+      --surface: #FFFFFF;
+      --surface-soft: #ECE7DC;
+      --border: #D6CEBF;
+      --fg: #102330;
+      --muted: #4C6270;
+      --brand: #0E746B;
+      --brand-fg: #FFFFFF;
+      --accent: #D95326;
+      --lara-bg: #FDF2F8;
+      --lara-border: #EC4899;
+      --lara-fg: #9D174D;
+      --lucas-bg: #EFF6FF;
+      --lucas-border: #3B82F6;
+      --lucas-fg: #1E40AF;
+      --match-bg: #DCFCE7;
+      --match-border: #16A34A;
+      --match-fg: #14532D;
+    }
+    html[data-theme="oscuro"] {
+      --bg: #0B1924;
+      --surface: #132838;
+      --surface-soft: #1B364B;
+      --border: #284B63;
+      --fg: #F3EFE6;
+      --muted: #A6BCCB;
+      --brand: #2DD4BF;
+      --brand-fg: #042F2E;
+      --accent: #FB923C;
+      --lara-bg: #3B1229;
+      --lara-border: #F472B6;
+      --lara-fg: #FBCFE8;
+      --lucas-bg: #122747;
+      --lucas-border: #60A5FA;
+      --lucas-fg: #BFDBFE;
+      --match-bg: #0D3824;
+      --match-border: #34D399;
+      --match-fg: #A7F3D0;
+    }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+    }
+    .font-mono-num {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .card-surface {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .soft-surface {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .muted-text { color: var(--muted); }
+    .chip-active {
+      background: var(--brand) !important;
+      color: var(--brand-fg) !important;
+      border-color: var(--brand) !important;
+      font-weight: 600;
+    }
+    .reason-active {
+      background: #DC2626 !important;
+      color: #FFFFFF !important;
+      border-color: #DC2626 !important;
+      font-weight: 700;
+    }
+    .match-ring {
+      box-shadow: 0 0 0 2px var(--match-border);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- LOGIN / GATE MODAL -->
+  <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: var(--bg);">
+    <div class="card-surface w-full max-w-md rounded-2xl p-6 shadow-xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold" style="background: var(--brand); color: var(--brand-fg);">🏡</div>
+        <div>
+          <h1 class="text-xl font-extrabold leading-tight">CRM Mudanza · Zona Norte</h1>
+          <p class="text-xs muted-text">Espacio privado · Objetivo Febrero / Swiss Medical Nordelta</p>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-semibold uppercase tracking-wider muted-text mb-2">¿Quién usa este dispositivo?</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="who-lara" onclick="selectWho('lara')" class="rounded-xl p-3 border text-sm font-bold transition text-center">
+            🩺 Soy Lara
+          </button>
+          <button type="button" id="who-lucas" onclick="selectWho('lucas')" class="rounded-xl p-3 border text-sm font-bold transition text-center">
+            💻 Soy Lucas
+          </button>
+        </div>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider muted-text mb-1">Clave compartida</label>
+          <input id="pass-input" type="password" placeholder="Ingresá la clave del CRM" required
+            class="w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);" />
+        </div>
+        <p id="auth-error" class="text-xs text-red-600 font-semibold hidden"></p>
+        <button type="submit" id="auth-btn"
+          class="w-full rounded-xl py-3 text-sm font-bold shadow-sm transition hover:opacity-95"
+          style="background: var(--brand); color: var(--brand-fg);">
+          Entrar al CRM Compartido
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-root" class="hidden">
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 backdrop-blur-md border-b" style="background: color-mix(in srgb, var(--surface) 92%, transparent); border-color: var(--border);">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🏡</span>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte</h1>
+              <span id="active-user-pill" onclick="toggleWho()" title="Clic para cambiar entre Lara y Lucas"
+                class="cursor-pointer text-[11px] font-bold px-2 py-0.5 rounded-full border"></span>
+            </div>
+            <p class="text-[11px] muted-text mt-0.5">
+              Destino: <strong>Swiss Medical Nordelta</strong> (≤30m) · Tope: <strong id="hdr-budget" class="font-mono-num">$1.000.000</strong> final
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button onclick="openManualModal()" class="rounded-xl px-3 py-1.5 text-xs font-bold shadow-sm transition hover:opacity-95"
+            style="background: var(--brand); color: var(--brand-fg);">
+            + Cargar aviso
+          </button>
+          <button onclick="refreshData(true)" id="btn-sync" class="soft-surface rounded-xl px-2.5 py-1.5 text-xs font-semibold hover:opacity-80" title="Sincronizar ahora">
+            🔄 <span class="hidden sm:inline">Actualizar</span>
+          </button>
+          <button onclick="toggleTheme()" class="soft-surface rounded-xl px-2.5 py-1.5 text-xs font-semibold" title="Modo claro / oscuro">
+            🌓
+          </button>
+          <button onclick="logout()" class="soft-surface rounded-xl px-2.5 py-1.5 text-xs font-semibold" title="Salir">
+            🔒
+          </button>
+        </div>
+      </div>
+
+      <!-- VIEW TABS -->
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1.5">
+          <button onclick="setView('grid')" id="tab-grid" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            🗂️ Propiedades (<span id="count-filtered">0</span>)
+          </button>
+          <button onclick="setView('kanban')" id="tab-kanban" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            📋 Tablero CRM
+          </button>
+          <button onclick="setView('map')" id="tab-map" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            🛡️ Mapa ReNaBaP
+          </button>
+          <button onclick="setView('brain')" id="tab-brain" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            🧠 Aprendizaje & Estrategia (<span id="count-discards">0</span>)
+          </button>
+          <button onclick="setView('alerts')" id="tab-alerts" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            ⚡ Fuentes & Alertas
+          </button>
+        </div>
+        <div id="last-run-badge" class="text-[11px] muted-text whitespace-nowrap font-mono-num"></div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4">
+      <!-- KPI STRIP -->
+      <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
+        <div class="card-surface rounded-xl p-3">
+          <div class="text-[11px] muted-text font-medium">Activas en Radar</div>
+          <div id="kpi-total" class="text-xl font-extrabold font-mono-num mt-0.5">0</div>
+        </div>
+        <div class="card-surface rounded-xl p-3" style="border-color: var(--match-border);">
+          <div class="text-[11px] font-semibold" style="color: var(--match-fg);">💚 Match Lara + Lucas</div>
+          <div id="kpi-matches" class="text-xl font-extrabold font-mono-num mt-0.5">0</div>
+        </div>
+        <div class="card-surface rounded-xl p-3">
+          <div class="text-[11px] muted-text font-medium">🏡 Casita/PH con verde ≤$1M</div>
+          <div id="kpi-green-houses" class="text-xl font-extrabold font-mono-num mt-0.5">0</div>
+        </div>
+        <div class="card-surface rounded-xl p-3">
+          <div class="text-[11px] muted-text font-medium">🏆 Dueño Directo</div>
+          <div id="kpi-dd" class="text-xl font-extrabold font-mono-num mt-0.5">0</div>
+        </div>
+        <div class="card-surface rounded-xl p-3 col-span-2 sm:col-span-1">
+          <div class="text-[11px] muted-text font-medium">🧠 Reglas Aprendidas</div>
+          <div id="kpi-brain" class="text-xl font-extrabold font-mono-num mt-0.5">0</div>
+        </div>
+      </section>
+
+      <!-- FILTERS BAR -->
+      <section id="filters-bar" class="card-surface rounded-2xl p-3.5 mb-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <input id="f-search" type="text" oninput="renderAll()" placeholder="🔍 Buscar barrio, calle, patio, parrilla..."
+            class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);" />
+
+          <select id="f-zone" onchange="renderAll()"
+            class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);">
+            <option value="">📍 Todas las zonas (≤30 min)</option>
+            <option value="Benavídez">Benavídez</option>
+            <option value="Rincón de Milberg">Rincón de Milberg</option>
+            <option value="General Pacheco">General Pacheco</option>
+            <option value="Ingeniero Maschwitz">Ingeniero Maschwitz</option>
+            <option value="Tigre">Tigre Centro / Carupá</option>
+            <option value="San Fernando">San Fernando</option>
+            <option value="Victoria">Victoria</option>
+            <option value="Don Torcuato">Don Torcuato</option>
+            <option value="Troncos del Talar">Troncos del Talar / Bancalari</option>
+            <option value="Nordelta">Nordelta / Villanueva</option>
+          </select>
+
+          <select id="f-stage" onchange="renderAll()"
+            class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);">
+            <option value="activos">📂 Activas (ocultar Descartadas)</option>
+            <option value="nuevo">🆕 Solo Nuevas</option>
+            <option value="favorito">⭐ Favoritas</option>
+            <option value="contactado">💬 Contactadas</option>
+            <option value="visita">📅 Visita Agendada</option>
+            <option value="descartado">🗑️ Ver Descartadas (con motivos)</option>
+            <option value="todos">Ver absolutamente todas</option>
+          </select>
+
+          <select id="f-sort" onchange="renderAll()"
+            class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);">
+            <option value="score">🎯 Ordenar: Mejor Match (con aprendizaje)</option>
+            <option value="true_cost">⛽ Menor Costo Real (Alq + Exp + Nafta)</option>
+            <option value="price_asc">💰 Menor Alquiler + Expensas</option>
+            <option value="commute">🚗 Más cerca de Swiss Medical</option>
+            <option value="recent">🕒 Más recientes primero</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="chip-cap" onclick="toggleChip('strictCap')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            💰 Tope ≤ $1.000.000
+          </button>
+          <button type="button" id="chip-house" onclick="toggleChip('onlyHousePh')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            🏡 Solo Casita / PH / Dúplex
+          </button>
+          <button type="button" id="chip-outdoor" onclick="toggleChip('onlyOutdoor')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            🌿 Con Patio / Jardín / Terraza
+          </button>
+          <button type="button" id="chip-dd" onclick="toggleChip('onlyDirect')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            🏆 Dueño Directo
+          </button>
+          <button type="button" id="chip-match" onclick="toggleChip('onlyLiked')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            ❤️ Gustó a Lara o Lucas
+          </button>
+          <button type="button" id="chip-pets" onclick="toggleChip('hideNoPets')" class="rounded-full px-3 py-1 text-xs border transition" style="border-color: var(--border);">
+            🐾 Ocultar "Sin mascotas"
+          </button>
+          <button type="button" onclick="resetFilters()" class="text-xs underline ml-auto muted-text hover:opacity-80">
+            Limpiar filtros
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 1: GRID -->
+      <section id="view-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+      <!-- VIEW 2: KANBAN -->
+      <section id="view-kanban" class="hidden overflow-x-auto pb-4">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3 min-w-[980px] md:min-w-0" id="kanban-columns"></div>
+      </section>
+
+      <!-- VIEW 2B: INTERACTIVE RENABAP MAP & ADDRESS VERIFIER -->
+      <section id="view-map" class="hidden space-y-4">
+        <div class="card-surface rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-base font-extrabold">🛡️ Mapa Oficial ReNaBaP (Barrios Populares / Villas Zona Norte)</h2>
+              <p class="text-xs muted-text">Los polígonos rojos son los <strong>314 barrios populares oficiales del ReNaBaP</strong> en Zona Norte. El buscador excluye automáticamente propiedades adentro o enfrente (≤ 160 m).</p>
+            </div>
+          </div>
+
+          <form onsubmit="checkCustomAddressOnMap(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 my-3 text-xs">
+            <input id="map-addr-input" type="text" required placeholder="Ej: Patricios 1400 o Uruguay 473"
+              class="sm:col-span-2 rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+            <select id="map-partido-input" class="rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">
+              <option value="Tigre">Partido de Tigre (Benavídez / Pacheco / Rincón / Torcuato)</option>
+              <option value="San Fernando">Partido de San Fernando (San Fernando / Victoria)</option>
+              <option value="Escobar">Partido de Escobar (Ing. Maschwitz)</option>
+            </select>
+            <button type="submit" class="rounded-xl px-4 py-2 font-bold" style="background: var(--brand); color: var(--brand-fg);">
+              🛡️ Chequear Dirección
+            </button>
+          </form>
+
+          <div id="map-check-result" class="hidden rounded-xl p-3 text-xs font-bold mb-3"></div>
+          <div id="renabap-map-box" class="w-full rounded-2xl border overflow-hidden" style="height: 520px; border-color: var(--border);"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: BRAIN (DUAL LEARNING: POSITIVE STYLE + NEGATIVE DISCARDS + STRATEGY) -->
+      <section id="view-brain" class="hidden space-y-4">
+        <div class="card-surface rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 class="text-base font-extrabold">🧠 Motor Dual de Aprendizaje (Estilo Favorito + Descartes)</h2>
+            <span class="text-xs font-mono-num px-2.5 py-1 rounded-lg soft-surface" id="brain-stats-pill"></span>
+          </div>
+          <p class="text-xs muted-text mb-4">
+            El radar aprende por las dos puntas: <strong>lo que marcan con ❤️ / 🔥</strong> define el ADN de estilo buscado (sube puntaje a ese tipo de casa/zona/rasgos y activa búsquedas extra en esas localidades), y <strong>lo que descartan con 🗑️</strong> penaliza zonas, tamaños chicos o palabras indeseadas.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- POSITIVE STYLE LEARNING -->
+            <div class="soft-surface rounded-xl p-4" style="border-color: var(--match-border);">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2.5" style="color: var(--match-fg);">💚 Estilo Favorito Aprendido (Lo que les gusta y busca)</h3>
+              <ul id="brain-positive-list" class="space-y-1.5 text-xs mb-3"></ul>
+              <div class="border-t pt-2.5 mt-2" style="border-color: var(--border);">
+                <div class="text-[11px] font-bold mb-1.5">✨ Palabras de estilo que suman puntos y guían la búsqueda:</div>
+                <div id="positive-kw-chips" class="flex flex-wrap gap-1.5 mb-2.5"></div>
+                <form onsubmit="addPositiveKeywordForm(event)" class="flex gap-2">
+                  <input id="new-pos-kw-input" type="text" placeholder="Ej: parrilla, quincho, reciclado, galería..."
+                    class="flex-1 rounded-xl px-3 py-1.5 text-xs border" style="background: var(--surface); border-color: var(--border);" />
+                  <button type="submit" class="rounded-xl px-3 py-1.5 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">+ Priorizar</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- NEGATIVE DISCARD LEARNING -->
+            <div class="soft-surface rounded-xl p-4">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2.5">🗑️ Filtro Aprendido por Descartes (Lo que evita)</h3>
+              <ul id="brain-insights-list" class="space-y-1.5 text-xs mb-3"></ul>
+              <div class="border-t pt-2 mt-2" style="border-color: var(--border);">
+                <div class="text-[11px] font-bold mb-1.5">📊 Motivos de descarte acumulados:</div>
+                <div id="brain-reasons-breakdown" class="space-y-1 text-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 soft-surface rounded-xl p-4">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider mb-1.5">🚫 Palabras clave bloqueadas (Exclusión dura)</h3>
+            <p class="text-[11px] muted-text mb-2.5">Además de excluir de fábrica <strong>monoambientes, locales comerciales, todo eléctrico, temporarios de verano y polígonos ReNaBaP (≤160m)</strong>, podés bloquear frases extra:</p>
+            <div id="blocked-kw-chips" class="flex flex-wrap gap-1.5 mb-3"></div>
+            <form onsubmit="addBlockedKeywordForm(event)" class="flex gap-2 max-w-md">
+              <input id="new-kw-input" type="text" placeholder="Ej: calle de tierra, compartido, pasillo..."
+                class="flex-1 rounded-xl px-3 py-1.5 text-xs border" style="background: var(--surface); border-color: var(--border);" />
+              <button type="submit" class="rounded-xl px-3.5 py-1.5 text-xs font-bold bg-red-600 text-white">+ Bloquear</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- STRATEGIC LOGIC & BLIND SPOTS GUIDE -->
+        <div class="card-surface rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-extrabold">🧭 Guía de Lógica Real para Ganar la Mudanza en Febrero (Provincia Bs. As.)</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="soft-surface rounded-xl p-3.5">
+              <div class="font-extrabold mb-1">1. Efectivo de Entrada en Provincia vs. Dueño Directo</div>
+              <p class="muted-text leading-relaxed">
+                A diferencia de CABA (0% comisión), en Provincia las inmobiliarias cobran <strong>~4% del contrato de 24 meses + sellado + informes</strong>. Para un alquiler de $850.000 necesitás <strong>~$2,7M a $3M en mano</strong> por inmobiliaria vs. <strong>~$1,7M por Dueño Directo</strong>. Cada ficha del CRM te calcula ambos números.
+              </p>
+            </div>
+            <div class="soft-surface rounded-xl p-3.5">
+              <div class="font-extrabold mb-1">2. El Costo Oculto de Nafta vs. Alquiler Barato Lejos</div>
+              <p class="muted-text leading-relaxed">
+                Alquilar $90.000 más barato a 25 min de autopista (Maschwitz/Victoria) gasta <strong>~$120.000+/mes en nafta y desgaste</strong> frente a Rincón de Milberg o Benavídez (10-14 min). Usá el ordenamiento <strong>"⛽ Menor Costo Real (Alq + Exp + Nafta)"</strong> para comparar de verdad.
+              </p>
+            </div>
+            <div class="soft-surface rounded-xl p-3.5">
+              <div class="font-extrabold mb-1">3. Timing de Enero vs. Febrero (Cuándo aparecen las joyas)</div>
+              <p class="muted-text leading-relaxed">
+                Las casas vacías a fin de diciembre piden pagar enero completo. Entre el <strong>5 y el 25 de enero</strong> sale la ola fuerte de inquilinos que entregan en febrero: entrenen ahora el filtro descartando con motivos, y apenas entre un match ≥85 pts en enero escriban en las primeras 2 horas.
+              </p>
+            </div>
+            <div class="soft-surface rounded-xl p-3.5">
+              <div class="font-extrabold mb-1">4. Las 3 Trampas de Casitas/PH en Zona Norte</div>
+              <p class="muted-text leading-relaxed">
+                Muchos avisos que no son "todo eléctrico" usan <strong>gas envasado (tubos/garrafa)</strong>, agua de pozo con bomba y calles que se anegan con tormenta. Al agendar visita, abrí la ficha y tildá el <strong>Checklist de 7 puntos de Zona Norte</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ALERTS & SOURCES -->
+      <section id="view-alerts" class="hidden space-y-4">
+        <div class="card-surface rounded-2xl p-5">
+          <h2 class="text-base font-extrabold mb-1">⚡ Fuentes Multi-Portal & Alertas Nativas (3 barridos diarios)</h2>
+          <p class="text-xs muted-text mb-4">
+            El radar corre a las <strong>09:30, 14:30 y 18:30</strong>: actualiza cotización USD, escanea MercadoLibre (con scroll de fotos + lectura profunda de expensas/descripción en las mejores fichas), inmobiliarias locales de Zona Norte, lee alertas en tu Gmail, aplica lo aprendido de sus descartes y sincroniza acá.
+          </p>
+
+          <h3 class="text-sm font-bold mb-2">🔔 Suscribí en 1 clic las Alertas Nativas de Zonaprop y MercadoLibre</h3>
+          <p class="text-xs muted-text mb-3">
+            Abrí estos links ya filtrados y tocá <strong>"Crear alerta"</strong> con tu cuenta de Gmail para que Zonaprop y Argenprop manden avisos inmediatos directo al motor sin bloqueos Cloudflare:
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="preset-links-grid"></div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-5">
+          <h3 class="text-sm font-bold mb-3">📊 Historial de últimos barridos automáticos</h3>
+          <div id="runs-history" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: DISCARD WITH REASONS (FEEDBACK LOOP) -->
+  <div id="discard-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/65">
+    <div class="card-surface w-full max-w-lg rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <h2 class="text-base font-extrabold">🗑️ ¿Por qué descartamos esta propiedad?</h2>
+          <p id="discard-prop-title" class="text-xs muted-text line-clamp-1 mt-0.5"></p>
+        </div>
+        <button onclick="closeDiscardModal()" class="soft-surface rounded-xl px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <p class="text-[11px] muted-text mb-3">
+        Elegí 1 o más motivos: el sistema los usa para bajarle puntaje a propiedades parecidas en este tablero y en los próximos barridos.
+      </p>
+
+      <div id="discard-reasons-grid" class="flex flex-wrap gap-1.5 mb-3.5"></div>
+
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block font-bold mb-1">📝 Comentario / detalle (opcional)</label>
+          <input id="discard-note-input" type="text" placeholder="Ej: La cocina es diminuta, calle de tierra, pide seguro caro..."
+            class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">🚫 ¿Bloquear alguna palabra exacta para futuros barridos? (opcional)</label>
+          <input id="discard-kw-input" type="text" placeholder="Dejar vacío, o escribir ej: calle de tierra"
+            class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" onclick="closeDiscardModal()" class="soft-surface rounded-xl px-4 py-2 text-xs font-semibold">Cancelar</button>
+        <button type="button" onclick="confirmDiscard()" class="rounded-xl px-4 py-2 text-xs font-bold bg-red-600 text-white hover:bg-red-700">
+          Descartar y Entrenar Radar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD MANUAL PROPERTY -->
+  <div id="manual-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60">
+    <div class="card-surface w-full max-w-lg rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-extrabold">+ Sumar propiedad manual (Marketplace / IG / Cartel)</h2>
+        <button onclick="closeManualModal()" class="text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <form onsubmit="submitManual(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Link del aviso *</label>
+          <input id="m-url" type="url" required placeholder="https://..." class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Título corto *</label>
+          <input id="m-title" type="text" required placeholder="Ej: PH 2 amb con patio y parrilla cerca de Av. Alvear" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Zona</label>
+            <select id="m-zone" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">
+              <option>Benavídez</option>
+              <option>Rincón de Milberg</option>
+              <option>General Pacheco</option>
+              <option>Ingeniero Maschwitz</option>
+              <option>Tigre</option>
+              <option>San Fernando</option>
+              <option>Victoria</option>
+              <option>Don Torcuato</option>
+              <option>Troncos del Talar</option>
+              <option>Nordelta</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Tipo</label>
+            <select id="m-type" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">
+              <option value="casa">Casita / Casa</option>
+              <option value="ph">PH</option>
+              <option value="duplex">Dúplex / Housing</option>
+              <option value="departamento">Departamento</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">Moneda</label>
+            <select id="m-curr" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">
+              <option value="ARS">ARS ($)</option>
+              <option value="USD">USD (US$)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Alquiler</label>
+            <input id="m-price" type="number" value="750000" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Expensas ($)</label>
+            <input id="m-exp" type="number" value="0" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-4 pt-1">
+          <label class="flex items-center gap-1.5"><input id="m-outdoor" type="checkbox" checked /> 🌿 Tiene patio/jardín/terraza</label>
+          <label class="flex items-center gap-1.5"><input id="m-dd" type="checkbox" /> 🏆 Es Dueño Directo</label>
+          <label class="flex items-center gap-1.5"><input id="m-parking" type="checkbox" /> 🚗 Tiene cochera</label>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Teléfono WhatsApp (opcional)</label>
+          <input id="m-phone" type="text" placeholder="11 1234-5678" class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Notas iniciales</label>
+          <textarea id="m-notes" rows="2" placeholder="Lo vimos en grupo de alquileres..." class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeManualModal()" class="soft-surface rounded-xl px-4 py-2 font-semibold">Cancelar</button>
+          <button type="submit" class="rounded-xl px-4 py-2 font-bold" style="background: var(--brand); color: var(--brand-fg);">Guardar en CRM</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PROPERTY DETAIL, CASH CALCULATOR & 7-POINT CHECKLIST -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/65">
+    <div id="detail-content" class="card-surface w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-xl px-4 py-2.5 text-xs font-bold shadow-lg" style="background: var(--fg); color: var(--bg);"></div>
+
+  <script>
+    const CRM_ENDPOINT = "https://zbpszstgyflizzkmnxdv.supabase.co/functions/v1/alquiler-crm";
+    const STORAGE_AUTH = "ll_alquiler_auth_v1";
+    const STORAGE_WHO = "ll_alquiler_who_v1";
+    const STORAGE_THEME = "ll_alquiler_theme_v1";
+
+    let authTokenHex = localStorage.getItem(STORAGE_AUTH) || "";
+    let currentWho = localStorage.getItem(STORAGE_WHO) || "lucas";
+    let currentView = "grid";
+    let pendingDiscardId = null;
+    let selectedDiscardReasons = new Set();
+
+    let appData = {
+      config: { max_budget_ars: 1000000, stretch_budget_ars: 1150000, usd_rate: 1800, learned_rules: { blocked_keywords: [] } },
+      learning_profile: { insights: [], reason_counts: {}, zone_adjustments: {}, blocked_keywords: [] },
+      listings: [],
+      recent_runs: []
+    };
+
+    const chips = {
+      strictCap: true,
+      onlyHousePh: false,
+      onlyOutdoor: false,
+      onlyDirect: false,
+      onlyLiked: false,
+      hideNoPets: false
+    };
+
+    const LIKED_STYLE_CATALOG = [
+      { id: "patio_jardin", label: "🌿 El patio / verde", kw: "jardin" },
+      { id: "estilo_casita_ph", label: "🏡 Onda casita / PH", kw: "independiente" },
+      { id: "parrilla_galeria", label: "🔥 Parrilla / galería", kw: "parrilla" },
+      { id: "moderna_luminosa", label: "✨ Linda / luminosa / reciclada", kw: "luminoso" },
+      { id: "zona_entorno", label: "🌳 La zona / cuadra", kw: "" },
+      { id: "cochera_auto", label: "🚗 Lugar p/ auto", kw: "cochera" }
+    ];
+
+    const cardImgIndex = {};
+
+    const DISCARD_CATALOG = [
+      { id: "renabap_cerca", label: "🛡️ En villa / frente a ReNaBaP" },
+      { id: "sin_patio_real", label: "🌿 Sin patio real / poco verde" },
+      { id: "muy_chica", label: "📐 Muy chica / mala distribución" },
+      { id: "expensas_caras", label: "💸 Expensas caras u ocultas" },
+      { id: "estado_vieja", label: "🏚️ Mal estado / vieja / oscura" },
+      { id: "mala_cuadra", label: "📍 Mala cuadra / calle fea" },
+      { id: "mala_zona", label: "🗺️ Esta zona no nos convence" },
+      { id: "sin_gas_red", label: "⚡ Todo eléctrico / gas garrafa" },
+      { id: "no_mascotas", label: "🐾 No acepta mascotas" },
+      { id: "requisitos_duros", label: "📄 Requisitos duros / contrato USD" },
+      { id: "aviso_fantasma", label: "👻 Ya alquilada / temporario / falso" }
+    ];
+
+    const VISIT_CHECKLIST = [
+      { id: "no_inunda", label: "🌧️ La calle y el terreno NO se inundan / anegan con lluvia fuerte" },
+      { id: "gas_red", label: "🔥 Tiene Gas Natural de red (o sabemos costo real si usa tubos/garrafa)" },
+      { id: "agua_cloaca", label: "🚰 Buena presión de agua + estado bomba sumergible / cloaca vs pozo" },
+      { id: "fibra_optica", label: "🌐 Llega Fibra Óptica estable a esa cuadra exacta (trabajo remoto)" },
+      { id: "sin_humedad", label: "🧱 Sin humedad en cimientos, techos ni paredes" },
+      { id: "seguridad_auto", label: "🚗 Cuadra segura de noche para entrar / estacionar el auto" },
+      { id: "garantia_ok", label: "📄 Aceptan Garantía Propietaria CABA (mamá) + recibo + monotributo" }
+    ];
+
+    const STAGE_META = {
+      nuevo: { label: "🆕 Nuevas", short: "Nuevo" },
+      favorito: { label: "⭐ Favoritas", short: "Favorito" },
+      contactado: { label: "💬 Contactadas", short: "Contactado" },
+      visita: { label: "📅 Visita", short: "Visita" },
+      descartado: { label: "🗑️ Descartadas", short: "Descartado" }
+    };
+
+    const PRESET_SEARCHES = [
+      {
+        portal: "MercadoLibre · Dueño Directo",
+        desc: "Alquileres Dueño Directo en Partido de Tigre hasta $1.000.000",
+        url: "https://inmuebles.mercadolibre.com.ar/alquiler/bsas-gba-norte/tigre/_PriceRange_250000ARS-1000000ARS_SELLER*TYPE_private_NoIndex_True"
+      },
+      {
+        portal: "Zonaprop · Casas y PH con Verde",
+        desc: "Casas y PH en alquiler en Tigre, San Fernando y Escobar ordenados por publicados hoy",
+        url: "https://www.zonaprop.com.ar/casas-ph-alquiler-tigre-san-fernando-escobar-mas-de-2-ambientes-menos-1000000-pesos-orden-publicado-descendente.html"
+      },
+      {
+        portal: "Zonaprop · Dueño Directo Zona Norte",
+        desc: "Avisos directos sin comisión inmobiliaria en corredor Norte hasta $1.000.000",
+        url: "https://www.zonaprop.com.ar/inmuebles-alquiler-tigre-san-fernando-escobar-dueno-directo-menos-1000000-pesos-orden-publicado-descendente.html"
+      },
+      {
+        portal: "MercadoLibre · Casas en Tigre ≤ $1M",
+        desc: "Casas en Benavídez, Rincón de Milberg, Pacheco, Torcuato y Tigre",
+        url: "https://inmuebles.mercadolibre.com.ar/casas/alquiler/bsas-gba-norte/tigre/_PriceRange_250000ARS-1050000ARS_NoIndex_True"
+      },
+      {
+        portal: "MercadoLibre · Ingeniero Maschwitz",
+        desc: "Casas, PH y dúplex en Ingeniero Maschwitz hasta $1.050.000",
+        url: "https://inmuebles.mercadolibre.com.ar/alquiler/bsas-gba-norte/escobar/ingeniero-maschwitz/_PriceRange_250000ARS-1050000ARS_NoIndex_True"
+      },
+      {
+        portal: "Argenprop · Más Nuevos Corredor Nordelta",
+        desc: "Casas y PH recién publicados en Tigre, Benavídez, Pacheco, Rincón y San Fernando",
+        url: "https://www.argenprop.com/casas-o-ph/alquiler/tigre-o-san-fernando-o-escobar/pesos-hasta-1000000?orden-masnuevos"
+      }
+    ];
+
+    async function sha256Hex(text) {
+      const buf = new TextEncoder().encode(text);
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function fmtArs(n) {
+      return "$" + Math.round(Number(n || 0)).toLocaleString("es-AR");
+    }
+
+    function estimateMonthlyFuelArs(driveMin) {
+      // Estimación realista ida y vuelta 22 días laborales a Swiss Medical Nordelta (~$4.600 por min de distancia mensual)
+      const mins = Math.max(4, Number(driveMin || 18));
+      return Math.round((mins * 4600) / 5000) * 5000;
+    }
+
+    function estimateEntryCashArs(item) {
+      const rent = Number(item.currency === "USD" ? item.price_original * (appData.config?.usd_rate || 1800) : item.price_original) || Number(item.total_ars || 0);
+      const directTotal = Math.round(rent * 2); // Mes adelantado + 1 mes depósito
+      const contract24 = rent * 24;
+      const agencyFeePba = Math.round(contract24 * 0.04 * 1.21); // ~4% + IVA habitual PBA
+      const reportsAndStamp = 180000;
+      const agencyTotal = Math.round(rent * 2 + agencyFeePba + reportsAndStamp);
+      return { directTotal, agencyTotal, savings: agencyTotal - directTotal };
+    }
+
+    function computeEffectiveScore(item) {
+      let s = Number(item.match_score || 50);
+      const lp = appData.learning_profile || {};
+      const zAdj = Number((lp.zone_adjustments || {})[item.zone] || 0);
+      const reasons = Array.isArray(item.score_reasons) ? item.score_reasons.join(" ") : "";
+      if (zAdj !== 0 && !reasons.includes("Zona ")) s += zAdj;
+      const tBoost = Number((lp.type_boosts || {})[String(item.property_type || "").toLowerCase()] || 0);
+      if (tBoost > 0 && !reasons.includes("Estilo ")) s += Math.min(8, tBoost);
+      const posKws = Array.isArray(lp.positive_keywords) ? lp.positive_keywords : [];
+      if (posKws.length > 0 && !reasons.includes("Estilo:")) {
+        const blob = `${item.title || ""} ${item.description_snippet || ""}`.toLowerCase();
+        const hits = posKws.filter(k => k && blob.includes(k)).length;
+        if (hits > 0) s += Math.min(10, hits * 4);
+      }
+      if (!item.has_outdoor && lp.no_outdoor_penalty && !reasons.includes("Sin patio")) s -= Number(lp.no_outdoor_penalty);
+      if (lp.learned_min_m2 && item.area_total_m2 && item.area_total_m2 < lp.learned_min_m2 && !reasons.includes("Chica <")) s -= 15;
+      return Math.max(5, Math.min(99, Math.round(s)));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem(STORAGE_THEME, theme);
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme") || "claro";
+      applyTheme(cur === "claro" ? "oscuro" : "claro");
+    }
+
+    function selectWho(who) {
+      currentWho = who;
+      localStorage.setItem(STORAGE_WHO, who);
+      const bLara = document.getElementById("who-lara");
+      const bLucas = document.getElementById("who-lucas");
+      if (bLara && bLucas) {
+        bLara.style.background = who === "lara" ? "var(--lara-bg)" : "var(--surface-soft)";
+        bLara.style.borderColor = who === "lara" ? "var(--lara-border)" : "var(--border)";
+        bLara.style.color = who === "lara" ? "var(--lara-fg)" : "var(--fg)";
+
+        bLucas.style.background = who === "lucas" ? "var(--lucas-bg)" : "var(--surface-soft)";
+        bLucas.style.borderColor = who === "lucas" ? "var(--lucas-border)" : "var(--border)";
+        bLucas.style.color = who === "lucas" ? "var(--lucas-fg)" : "var(--fg)";
+      }
+      updateUserPill();
+    }
+
+    function toggleWho() {
+      selectWho(currentWho === "lara" ? "lucas" : "lara");
+      showToast("Perfil activo: " + (currentWho === "lara" ? "🩺 Lara" : "💻 Lucas"));
+      renderAll();
+    }
+
+    function updateUserPill() {
+      const pill = document.getElementById("active-user-pill");
+      if (!pill) return;
+      if (currentWho === "lara") {
+        pill.textContent = "🩺 Lara";
+        pill.style.background = "var(--lara-bg)";
+        pill.style.borderColor = "var(--lara-border)";
+        pill.style.color = "var(--lara-fg)";
+      } else {
+        pill.textContent = "💻 Lucas";
+        pill.style.background = "var(--lucas-bg)";
+        pill.style.borderColor = "var(--lucas-border)";
+        pill.style.color = "var(--lucas-fg)";
+      }
+    }
+
+    async function apiCall(method = "GET", body = null) {
+      const opts = {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "x-crm-auth": authTokenHex
+        }
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(CRM_ENDPOINT, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || ("Error HTTP " + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const pass = document.getElementById("pass-input").value.trim();
+      if (!pass) return;
+      const btn = document.getElementById("auth-btn");
+      const errEl = document.getElementById("auth-error");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+      errEl.classList.add("hidden");
+      try {
+        authTokenHex = await sha256Hex("alquiler-auth-v1:" + pass);
+        const data = await apiCall("GET");
+        localStorage.setItem(STORAGE_AUTH, authTokenHex);
+        appData = data;
+        enterApp();
+      } catch (err) {
+        authTokenHex = "";
+        errEl.textContent = err.message || "No se pudo conectar al CRM";
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar al CRM Compartido";
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem(STORAGE_AUTH);
+      authTokenHex = "";
+      document.getElementById("app-root").classList.add("hidden");
+      document.getElementById("auth-screen").classList.remove("hidden");
+    }
+
+    function enterApp() {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-root").classList.remove("hidden");
+      updateUserPill();
+      renderPresetLinks();
+      setView(currentView);
+      renderAll();
+    }
+
+    async function refreshData(toast = false) {
+      const btn = document.getElementById("btn-sync");
+      if (btn) btn.style.opacity = "0.5";
+      try {
+        const data = await apiCall("GET");
+        appData = data;
+        renderAll();
+        if (toast) showToast("CRM sincronizado ✅");
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) logout();
+        else if (toast) showToast("Error al sincronizar: " + err.message);
+      } finally {
+        if (btn) btn.style.opacity = "1";
+      }
+    }
+
+    function setView(v) {
+      currentView = v;
+      ["grid", "kanban", "map", "brain", "alerts"].forEach(tab => {
+        const btn = document.getElementById("tab-" + tab);
+        if (btn) btn.classList.toggle("chip-active", tab === v);
+      });
+      document.getElementById("view-grid").classList.toggle("hidden", v !== "grid");
+      document.getElementById("view-kanban").classList.toggle("hidden", v !== "kanban");
+      document.getElementById("view-map").classList.toggle("hidden", v !== "map");
+      document.getElementById("view-brain").classList.toggle("hidden", v !== "brain");
+      document.getElementById("view-alerts").classList.toggle("hidden", v !== "alerts");
+      document.getElementById("filters-bar").classList.toggle("hidden", v === "alerts" || v === "brain" || v === "map");
+      if (v === "map") initOrRefreshRenabapMap();
+      renderAll();
+    }
+
+    function toggleChip(key) {
+      chips[key] = !chips[key];
+      renderAll();
+    }
+
+    function resetFilters() {
+      document.getElementById("f-search").value = "";
+      document.getElementById("f-zone").value = "";
+      document.getElementById("f-stage").value = "activos";
+      document.getElementById("f-sort").value = "score";
+      chips.strictCap = false;
+      chips.onlyHousePh = false;
+      chips.onlyOutdoor = false;
+      chips.onlyDirect = false;
+      chips.onlyLiked = false;
+      chips.hideNoPets = false;
+      renderAll();
+    }
+
+    function isCoupleMatch(item) {
+      return Number(item.lara_vote || 0) >= 1 && Number(item.lucas_vote || 0) >= 1;
+    }
+
+    function getFilteredListings() {
+      const q = (document.getElementById("f-search")?.value || "").trim().toLowerCase();
+      const zone = document.getElementById("f-zone")?.value || "";
+      const stageFilter = document.getElementById("f-stage")?.value || "activos";
+      const sortBy = document.getElementById("f-sort")?.value || "score";
+      const maxCap = Number(appData.config?.max_budget_ars || 1000000);
+      const blockedKws = appData.learning_profile?.blocked_keywords || [];
+
+      let list = (appData.listings || []).filter(item => {
+        if (currentView === "grid") {
+          if (stageFilter === "activos" && item.stage === "descartado") return false;
+          if (stageFilter !== "activos" && stageFilter !== "todos" && item.stage !== stageFilter) return false;
+        }
+        if (item.stage !== "descartado" && blockedKws.length > 0) {
+          const fullHay = `${item.title} ${item.description_snippet || ""}`.toLowerCase();
+          if (blockedKws.some(kw => kw && fullHay.includes(kw))) return false;
+        }
+        if (zone && !String(item.zone || "").toLowerCase().includes(zone.toLowerCase())) return false;
+        if (chips.strictCap && Number(item.total_ars || 0) > maxCap) return false;
+        if (chips.onlyHousePh && !["casa", "ph", "duplex"].includes(String(item.property_type || "").toLowerCase())) return false;
+        if (chips.onlyOutdoor && !item.has_outdoor) return false;
+        if (chips.onlyDirect && !item.is_direct_owner) return false;
+        if (chips.onlyLiked && Number(item.lara_vote || 0) < 1 && Number(item.lucas_vote || 0) < 1) return false;
+        if (chips.hideNoPets && item.pets_policy === "forbidden") return false;
+
+        if (q) {
+          const hay = [item.title, item.zone, item.address, item.description_snippet, item.portal, item.agency_name, item.discard_note]
+            .join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sortBy === "price_asc") return (Number(a.total_ars) || 9e9) - (Number(b.total_ars) || 9e9);
+        if (sortBy === "true_cost") {
+          const ca = (Number(a.total_ars) || 9e9) + estimateMonthlyFuelArs(a.commute_drive_min);
+          const cb = (Number(b.total_ars) || 9e9) + estimateMonthlyFuelArs(b.commute_drive_min);
+          return ca - cb;
+        }
+        if (sortBy === "commute") return (Number(a.commute_drive_min) || 99) - (Number(b.commute_drive_min) || 99);
+        if (sortBy === "recent") return new Date(b.first_seen_at) - new Date(a.first_seen_at);
+        const matchDiff = (isCoupleMatch(b) ? 1 : 0) - (isCoupleMatch(a) ? 1 : 0);
+        if (matchDiff !== 0) return matchDiff;
+        return computeEffectiveScore(b) - computeEffectiveScore(a);
+      });
+
+      return list;
+    }
+
+    function buildWhatsAppMessage(item) {
+      const place = item.address ? `${item.address} (${item.zone})` : item.zone;
+      return `¡Hola! ¿Cómo estás? Vi publicado el alquiler en ${place} (${item.url}). Somos una pareja (2 adultos, sin mascotas), buscando mudarnos en febrero (alquiler permanente 24 meses). Mi pareja empieza en Swiss Medical Nordelta (recibo de sueldo) y yo trabajo remoto (monotributo), y contamos con garantía propietaria en CABA de familiar directo (madre). ¿Sigue disponible para coordinar una visita? ¡Muchas gracias!`;
+    }
+
+    function copyAndOpenWhatsApp(id, e) {
+      if (e) e.stopPropagation();
+      const item = appData.listings.find(x => x.id === id);
+      if (!item) return;
+      const msg = buildWhatsAppMessage(item);
+      navigator.clipboard?.writeText(msg).catch(() => {});
+      const cleanPhone = String(item.contact_phone || "").replace(/\D/g, "");
+      if (cleanPhone.length >= 8) {
+        const fullPhone = cleanPhone.startsWith("54") ? cleanPhone : ("549" + cleanPhone.replace(/^0|^15/, ""));
+        window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+      } else {
+        showToast("Mensaje copiado 📋 Abrí el aviso para pegarlo");
+        window.open(item.url, "_blank");
+      }
+    }
+
+    async function patchItem(id, patch, refreshAfter = false) {
+      const idx = appData.listings.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        appData.listings[idx] = { ...appData.listings[idx], ...patch };
+        renderAll();
+      }
+      try {
+        const res = await apiCall("POST", { action: "update_item", id, patch });
+        if (res.item && idx >= 0) {
+          appData.listings[idx] = res.item;
+        }
+        if (refreshAfter) {
+          await refreshData(false);
+        } else {
+          renderAll();
+        }
+      } catch (err) {
+        showToast("Error guardando: " + err.message);
+      }
+    }
+
+    function slideCardImg(id, dir, e) {
+      if (e) e.stopPropagation();
+      const item = appData.listings.find(x => x.id === id);
+      if (!item || !Array.isArray(item.images) || item.images.length <= 1) return;
+      const len = item.images.length;
+      const cur = cardImgIndex[id] || 0;
+      cardImgIndex[id] = (cur + dir + len) % len;
+      renderAll();
+    }
+
+    async function toggleLikeTag(id, tagId, e) {
+      if (e) e.stopPropagation();
+      const item = appData.listings.find(x => x.id === id);
+      if (!item) return;
+      const cur = new Set(Array.isArray(item.liked_tags) ? item.liked_tags : []);
+      if (cur.has(tagId)) cur.delete(tagId);
+      else cur.add(tagId);
+      await patchItem(id, { liked_tags: Array.from(cur) }, true);
+      showToast("Estilo favorito actualizado 💚");
+    }
+
+    async function addPositiveKeywordForm(e) {
+      e.preventDefault();
+      const inp = document.getElementById("new-pos-kw-input");
+      const val = inp.value.trim().toLowerCase();
+      if (val.length < 3) return;
+      const curManual = appData.learning_profile?.manual_positive_keywords || [];
+      const next = Array.from(new Set([...curManual, val]));
+      inp.value = "";
+      try {
+        await apiCall("POST", { action: "update_learned_keywords", positive_keywords: next });
+        await refreshData(false);
+        showToast(`Priorizando estilo: "${val}" 💚`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function removePositiveKeyword(kw) {
+      const curManual = (appData.learning_profile?.manual_positive_keywords || []).filter(x => x !== kw);
+      try {
+        await apiCall("POST", { action: "update_learned_keywords", positive_keywords: curManual });
+        await refreshData(false);
+        showToast(`Quitada prioridad manual: "${kw}"`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    function voteProperty(id, val, e) {
+      if (e) e.stopPropagation();
+      const item = appData.listings.find(x => x.id === id);
+      if (!item) return;
+      if (val === -1) {
+        openDiscardModal(id, e);
+        return;
+      }
+      const field = currentWho === "lara" ? "lara_vote" : "lucas_vote";
+      const nextVal = Number(item[field] || 0) === val ? 0 : val;
+      const patch = { [field]: nextVal };
+      const otherField = currentWho === "lara" ? "lucas_vote" : "lara_vote";
+      if (nextVal >= 1 && Number(item[otherField] || 0) >= 1 && item.stage === "nuevo") {
+        patch.stage = "favorito";
+      }
+      patchItem(id, patch, true);
+    }
+
+    function changeStage(id, stage, e) {
+      if (e) e.stopPropagation();
+      if (stage === "descartado") {
+        openDiscardModal(id, e);
+        return;
+      }
+      patchItem(id, { stage }, true);
+    }
+
+    // =========================================================
+    // DISCARD MODAL & FEEDBACK ENGINE
+    // =========================================================
+    function openDiscardModal(id, e) {
+      if (e) e.stopPropagation();
+      const item = appData.listings.find(x => x.id === id);
+      if (!item) return;
+      pendingDiscardId = id;
+      selectedDiscardReasons = new Set(Array.isArray(item.discard_reasons) ? item.discard_reasons : []);
+      document.getElementById("discard-prop-title").textContent = `${item.zone} · ${fmtArs(item.total_ars)} · ${item.title}`;
+      document.getElementById("discard-note-input").value = item.discard_note || "";
+      document.getElementById("discard-kw-input").value = "";
+      renderDiscardReasonChips();
+      const m = document.getElementById("discard-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeDiscardModal() {
+      pendingDiscardId = null;
+      const m = document.getElementById("discard-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+      renderAll();
+    }
+
+    function toggleDiscardReason(rid) {
+      if (selectedDiscardReasons.has(rid)) selectedDiscardReasons.delete(rid);
+      else selectedDiscardReasons.add(rid);
+      renderDiscardReasonChips();
+    }
+
+    function renderDiscardReasonChips() {
+      const box = document.getElementById("discard-reasons-grid");
+      box.innerHTML = DISCARD_CATALOG.map(r => `
+        <button type="button" onclick="toggleDiscardReason('${r.id}')"
+          class="rounded-xl px-3 py-1.5 text-xs border transition ${selectedDiscardReasons.has(r.id) ? 'reason-active' : 'soft-surface'}">
+          ${r.label}
+        </button>
+      `).join("");
+    }
+
+    async function confirmDiscard() {
+      if (!pendingDiscardId) return;
+      const id = pendingDiscardId;
+      const reasons = Array.from(selectedDiscardReasons);
+      const note = document.getElementById("discard-note-input").value.trim();
+      const blockKw = document.getElementById("discard-kw-input").value.trim();
+
+      if (reasons.length === 0 && !note) {
+        showToast("Elegí al menos un motivo o nota para que el sistema aprenda 🧠");
+        return;
+      }
+
+      const voteField = currentWho === "lara" ? "lara_vote" : "lucas_vote";
+      const patch = {
+        stage: "descartado",
+        [voteField]: -1,
+        discard_reasons: reasons,
+        discard_note: note,
+        discarded_by: currentWho
+      };
+      if (blockKw.length >= 3) {
+        patch.block_keyword = blockKw;
+      }
+
+      closeDiscardModal();
+      closeDetailModal();
+      await patchItem(id, patch, true);
+      showToast("Propiedad descartada · Radar actualizado con tu criterio 🧠");
+    }
+
+    async function restoreListing(id, e) {
+      if (e) e.stopPropagation();
+      const voteField = currentWho === "lara" ? "lara_vote" : "lucas_vote";
+      await patchItem(id, { stage: "nuevo", [voteField]: 0, discard_reasons: [], discard_note: "" }, true);
+      showToast("Propiedad restaurada al radar ✅");
+    }
+
+    async function addBlockedKeywordForm(e) {
+      e.preventDefault();
+      const inp = document.getElementById("new-kw-input");
+      const val = inp.value.trim().toLowerCase();
+      if (val.length < 3) return;
+      const cur = Array.from(new Set([...(appData.learning_profile?.blocked_keywords || []), val]));
+      inp.value = "";
+      try {
+        await apiCall("POST", { action: "update_learned_keywords", blocked_keywords: cur });
+        await refreshData(false);
+        showToast(`Bloqueada palabra: "${val}" 🚫`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function removeBlockedKeyword(kw) {
+      const cur = (appData.learning_profile?.blocked_keywords || []).filter(x => x !== kw);
+      try {
+        await apiCall("POST", { action: "update_learned_keywords", blocked_keywords: cur });
+        await refreshData(false);
+        showToast(`Palabra desbloqueada: "${kw}"`);
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    function reasonLabel(id) {
+      const found = DISCARD_CATALOG.find(x => x.id === id);
+      return found ? found.label : id;
+    }
+
+    function typeBadge(t) {
+      const low = String(t || "").toLowerCase();
+      if (low === "casa") return "🏡 Casa";
+      if (low === "ph") return "🏡 PH";
+      if (low === "duplex") return "🏘️ Dúplex";
+      return "🏢 Depto";
+    }
+
+    function voteIcon(v) {
+      const n = Number(v || 0);
+      if (n === 2) return "🔥";
+      if (n === 1) return "❤️";
+      if (n === -1) return "👎";
+      return "·";
+    }
+
+    function renderCard(item) {
+      const maxCap = Number(appData.config?.max_budget_ars || 1000000);
+      const total = Number(item.total_ars || 0);
+      const fuel = estimateMonthlyFuelArs(item.commute_drive_min);
+      const overCap = total > maxCap;
+      const match = isCoupleMatch(item);
+      const effScore = computeEffectiveScore(item);
+      const imgs = Array.isArray(item.images) ? item.images : [];
+      const imgIdx = imgs.length ? ((cardImgIndex[item.id] || 0) % imgs.length) : 0;
+      const img = imgs.length > 0 ? imgs[imgIdx] : "";
+      const myVote = currentWho === "lara" ? Number(item.lara_vote || 0) : Number(item.lucas_vote || 0);
+      const likedTags = Array.isArray(item.liked_tags) ? item.liked_tags : [];
+      const linksCount = Array.isArray(item.all_links) ? item.all_links.length : 1;
+      const priceDropped = item.previous_total_ars && Number(item.previous_total_ars) > total;
+      const mapsDest = encodeURIComponent("Av. de los Lagos 2485, Nordelta, Tigre, Provincia de Buenos Aires");
+      const mapsOrigin = encodeURIComponent((item.address ? item.address + ", " : "") + item.zone + ", Buenos Aires, Argentina");
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${mapsOrigin}&destination=${mapsDest}&travelmode=driving`;
+
+      const discardBlock = item.stage === "descartado" ? `
+        <div class="mx-3.5 mb-2.5 rounded-xl p-2.5 text-[11px] bg-red-500/10 border border-red-500/30">
+          <div class="font-bold text-red-700 dark:text-red-300 flex items-center justify-between">
+            <span>🗑️ Descartada ${item.discarded_by ? `por ${item.discarded_by}` : ''}</span>
+            <button onclick="restoreListing('${item.id}', event)" class="underline font-extrabold">Restaurar</button>
+          </div>
+          <div class="mt-1 flex flex-wrap gap-1">
+            ${(Array.isArray(item.discard_reasons) ? item.discard_reasons : []).map(r => `<span class="px-1.5 py-0.5 rounded bg-red-500/15 font-semibold">${escapeHtml(reasonLabel(r))}</span>`).join("")}
+          </div>
+          ${item.discard_note ? `<div class="mt-1 italic muted-text">"${escapeHtml(item.discard_note)}"</div>` : ``}
+        </div>
+      ` : ``;
+
+      return `
+        <article onclick="openDetailModal('${item.id}')"
+          class="card-surface rounded-2xl overflow-hidden flex flex-col justify-between transition hover:shadow-lg cursor-pointer ${match ? 'match-ring' : ''}">
+          <div>
+            <div class="relative h-52 w-full overflow-hidden group" style="background: var(--surface-soft);">
+              ${img
+                ? `<img src="${img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="w-full h-full object-cover" />`
+                : `<div class="w-full h-full flex flex-col items-center justify-center opacity-45"><span class="text-3xl">🏡</span><span class="text-[10px] font-semibold mt-1">${escapeHtml(item.zone)}</span></div>`
+              }
+              ${imgs.length > 1 ? `
+                <button onclick="slideCardImg('${item.id}', -1, event)" class="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/65 text-white font-bold text-sm flex items-center justify-center hover:bg-black/85">‹</button>
+                <button onclick="slideCardImg('${item.id}', 1, event)" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/65 text-white font-bold text-sm flex items-center justify-center hover:bg-black/85">›</button>
+                <span class="absolute bottom-2 right-2.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-black/70 text-white">${imgIdx + 1}/${imgs.length}</span>
+              ` : ``}
+              <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
+                <span class="rounded-lg px-2 py-0.5 text-[11px] font-extrabold shadow"
+                  style="background: ${effScore >= 78 ? '#15803D' : '#1E293B'}; color: #FFF;">
+                  🎯 ${effScore} pts
+                </span>
+                <span class="rounded-lg px-2 py-0.5 text-[11px] font-bold shadow bg-black/75 text-white">
+                  ${typeBadge(item.property_type)}
+                </span>
+                ${item.is_direct_owner ? `<span class="rounded-lg px-2 py-0.5 text-[11px] font-extrabold shadow bg-amber-400 text-black">🏆 Dueño Directo</span>` : ``}
+                ${priceDropped ? `<span class="rounded-lg px-2 py-0.5 text-[11px] font-extrabold shadow bg-emerald-500 text-black">📉 Bajó precio</span>` : ``}
+              </div>
+              ${match ? `<div class="absolute bottom-2 left-2.5 rounded-lg px-2.5 py-0.5 text-[11px] font-extrabold shadow" style="background: var(--match-bg); color: var(--match-fg); border: 1px solid var(--match-border);">💚 ¡MATCH LARA & LUCAS!</div>` : ``}
+              <div class="absolute top-2.5 right-2.5 rounded-lg px-2 py-0.5 text-[10px] font-bold bg-black/70 text-white">
+                ${escapeHtml(item.portal)}${linksCount > 1 ? ` (+${linksCount - 1})` : ``}
+              </div>
+            </div>
+
+            <div class="p-3.5">
+              <div class="flex items-baseline justify-between gap-2 mb-0.5">
+                <div>
+                  <span class="text-lg font-extrabold font-mono-num" style="color: ${overCap ? '#D97706' : 'var(--brand)'};">
+                    ${total > 0 ? fmtArs(total) : 'Consultar'}
+                  </span>
+                  <span class="text-[11px] muted-text">/mes</span>
+                </div>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md soft-surface">${escapeHtml(item.zone)}</span>
+              </div>
+
+              <div class="text-[11px] muted-text font-mono-num mb-2">
+                ${item.currency === "USD"
+                  ? `US$ ${Number(item.price_original).toLocaleString("es-AR")} + Exp ${fmtArs(item.expenses_ars)}`
+                  : `Alq ${fmtArs(item.price_original)} + Exp ${fmtArs(item.expenses_ars)}`
+                }
+                · <span title="Sumando nafta estimada ida y vuelta a Swiss Medical">⛽ c/nafta ~${fmtArs(total + fuel)}</span>
+              </div>
+
+              <h3 class="text-sm font-bold leading-snug line-clamp-2 mb-2">${escapeHtml(item.title)}</h3>
+
+              <div class="flex flex-wrap gap-1 mb-2.5 text-[11px]">
+                ${item.rooms ? `<span class="soft-surface rounded-md px-2 py-0.5">${item.rooms} amb</span>` : ``}
+                ${item.area_total_m2 ? `<span class="soft-surface rounded-md px-2 py-0.5">${Math.round(item.area_total_m2)} m²</span>` : ``}
+                ${item.has_outdoor ? `<span class="rounded-md px-2 py-0.5 font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🌿 ${escapeHtml(item.outdoor_type !== 'ninguno' ? item.outdoor_type : 'Verde/Patio')}</span>` : ``}
+                ${item.has_parking ? `<span class="soft-surface rounded-md px-2 py-0.5">🚗 Cochera</span>` : ``}
+                ${item.pets_policy === 'allowed' ? `<span class="rounded-md px-2 py-0.5 font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🐾 Apto mascotas</span>` : ``}
+                ${item.pets_policy === 'forbidden' ? `<span class="rounded-md px-2 py-0.5 font-semibold bg-red-500/15 text-red-700 dark:text-red-300">🚫 Sin mascotas</span>` : ``}
+                ${item.renabap_dist_m != null
+                  ? (item.renabap_dist_m <= 360
+                      ? `<span class="rounded-md px-2 py-0.5 font-bold bg-orange-500/20 text-orange-700 dark:text-orange-300">⚠️ ReNaBaP a ${item.renabap_dist_m}m</span>`
+                      : `<span class="rounded-md px-2 py-0.5 font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🛡️ ReNaBaP OK (${item.renabap_dist_m}m)</span>`)
+                  : ``}
+                ${item.suspicious_expenses ? `<span class="rounded-md px-2 py-0.5 font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">⚠️ Verificar exp.</span>` : ``}
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] muted-text border-t pt-2" style="border-color: var(--border);">
+                <a href="${mapsUrl}" target="_blank" onclick="event.stopPropagation()" class="hover:underline font-medium">
+                  🚗 ~${item.commute_drive_min} min a Swiss Medical ↗
+                </a>
+                <div class="flex items-center gap-1.5 font-semibold">
+                  <span class="px-1.5 py-0.5 rounded" style="background: var(--lara-bg); color: var(--lara-fg);">L: ${voteIcon(item.lara_vote)}</span>
+                  <span class="px-1.5 py-0.5 rounded" style="background: var(--lucas-bg); color: var(--lucas-fg);">Lu: ${voteIcon(item.lucas_vote)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${myVote >= 1 ? `
+            <div class="mx-3.5 mb-2 rounded-xl p-2 text-[10px] border" style="background: var(--match-bg); border-color: var(--match-border); color: var(--match-fg);" onclick="event.stopPropagation()">
+              <div class="font-extrabold mb-1">💚 ¿Qué te gustó? (entrena el buscador en este estilo):</div>
+              <div class="flex flex-wrap gap-1">
+                ${LIKED_STYLE_CATALOG.map(st => `
+                  <button type="button" onclick="toggleLikeTag('${item.id}', '${st.id}', event)"
+                    class="rounded-lg px-2 py-0.5 border font-semibold transition ${likedTags.includes(st.id) ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white/70 text-emerald-950 border-emerald-600/30'}">
+                    ${st.label}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          ` : ``}
+
+          ${discardBlock}
+
+          <!-- FOOTER ACTIONS -->
+          <div class="px-3.5 pb-3.5 pt-1 flex items-center justify-between gap-1.5" onclick="event.stopPropagation()">
+            <div class="flex items-center gap-1">
+              <button onclick="voteProperty('${item.id}', 1, event)"
+                class="rounded-lg px-2.5 py-1.5 text-xs border transition ${myVote === 1 ? 'ring-2 ring-pink-500 font-bold' : ''}"
+                style="background: var(--surface-soft); border-color: var(--border);" title="Me gusta">
+                ❤️
+              </button>
+              <button onclick="voteProperty('${item.id}', 2, event)"
+                class="rounded-lg px-2.5 py-1.5 text-xs border transition ${myVote === 2 ? 'ring-2 ring-orange-500 font-bold' : ''}"
+                style="background: var(--surface-soft); border-color: var(--border);" title="¡Prioridad máxima!">
+                🔥
+              </button>
+              <button onclick="openDiscardModal('${item.id}', event)"
+                class="rounded-lg px-2.5 py-1.5 text-xs border transition hover:bg-red-500/15"
+                style="background: var(--surface-soft); border-color: var(--border);" title="Descartar indicando por qué">
+                🗑️
+              </button>
+            </div>
+
+            <select onchange="changeStage('${item.id}', this.value, event)"
+              class="rounded-lg px-2 py-1.5 text-[11px] font-semibold border"
+              style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);">
+              ${Object.entries(STAGE_META).map(([k, v]) => `<option value="${k}" ${item.stage === k ? 'selected' : ''}>${v.short}</option>`).join("")}
+            </select>
+
+            <button onclick="copyAndOpenWhatsApp('${item.id}', event)"
+              class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition hover:opacity-90"
+              style="background: var(--brand); color: var(--brand-fg);">
+              📲 Contactar
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderKanban(list) {
+      const container = document.getElementById("kanban-columns");
+      const stages = ["nuevo", "favorito", "contactado", "visita", "descartado"];
+      container.innerHTML = stages.map(st => {
+        const items = list.filter(x => x.stage === st);
+        return `
+          <div class="soft-surface rounded-2xl p-2.5 flex flex-col max-h-[75vh]">
+            <div class="flex items-center justify-between px-1.5 py-1 mb-2">
+              <span class="text-xs font-extrabold">${STAGE_META[st].label}</span>
+              <span class="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full card-surface">${items.length}</span>
+            </div>
+            <div class="space-y-2 overflow-y-auto pr-0.5">
+              ${items.map(item => `
+                <div onclick="openDetailModal('${item.id}')" class="card-surface rounded-xl p-2.5 cursor-pointer hover:shadow transition ${isCoupleMatch(item) ? 'match-ring' : ''}">
+                  <div class="flex items-center justify-between text-[11px] mb-1">
+                    <span class="font-extrabold font-mono-num" style="color: var(--brand);">${fmtArs(item.total_ars)}</span>
+                    <span class="font-semibold">${escapeHtml(item.zone)}</span>
+                  </div>
+                  <div class="text-xs font-bold line-clamp-2 mb-1.5">${escapeHtml(item.title)}</div>
+                  ${st === "descartado" && Array.isArray(item.discard_reasons) && item.discard_reasons.length
+                    ? `<div class="text-[10px] text-red-600 font-semibold mb-1">${item.discard_reasons.map(reasonLabel).join(" · ")}</div>`
+                    : ``}
+                  <div class="flex items-center justify-between text-[10px] muted-text">
+                    <span>${typeBadge(item.property_type)} · 🎯${computeEffectiveScore(item)}</span>
+                    <span>L:${voteIcon(item.lara_vote)} Lu:${voteIcon(item.lucas_vote)}</span>
+                  </div>
+                </div>
+              `).join("") || `<div class="text-[11px] muted-text text-center py-6">Sin propiedades</div>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderBrainTab() {
+      const lp = appData.learning_profile || {};
+      const discardedCount = Number(lp.total_discarded || 0);
+      const likedCount = Number(lp.total_liked || 0);
+      document.getElementById("brain-stats-pill").textContent = `💚 ${likedCount} favoritas · 🗑️ ${discardedCount} descartadas`;
+
+      const posEl = document.getElementById("brain-positive-list");
+      const posInsights = Array.isArray(lp.positive_insights) ? lp.positive_insights : [];
+      if (posInsights.length === 0) {
+        posEl.innerHTML = `<li class="muted-text">Dale ❤️ o 🔥 a las casas que sí les gusten: el sistema va a detectar automáticamente qué zonas, m², tipología y palabras (parrilla, jardín, galería, reciclada) tienen en común para priorizarlas y salir a buscar más así.</li>`;
+      } else {
+        posEl.innerHTML = posInsights.map(txt => `<li class="flex items-start gap-1.5"><span>💚</span><span>${escapeHtml(txt)}</span></li>`).join("");
+      }
+
+      const posKwEl = document.getElementById("positive-kw-chips");
+      const allPosKws = Array.isArray(lp.positive_keywords) ? lp.positive_keywords : [];
+      const manualPosSet = new Set(Array.isArray(lp.manual_positive_keywords) ? lp.manual_positive_keywords : []);
+      if (allPosKws.length === 0) {
+        posKwEl.innerHTML = `<span class="text-xs muted-text">Se irán sumando solas al marcar favoritos o podés agregarlas abajo.</span>`;
+      } else {
+        posKwEl.innerHTML = allPosKws.map(kw => `
+          <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+            ✨ ${escapeHtml(kw)}${manualPosSet.has(kw) ? ` <button type="button" onclick="removePositiveKeyword('${escapeHtml(kw)}')" class="hover:opacity-70 font-extrabold">✕</button>` : ` <span class="text-[10px] opacity-75">(auto)</span>`}
+          </span>
+        `).join("");
+      }
+
+      const insightsEl = document.getElementById("brain-insights-list");
+      const negInsights = Array.isArray(lp.negative_insights) ? lp.negative_insights : [];
+      if (negInsights.length === 0) {
+        insightsEl.innerHTML = `<li class="muted-text">Todavía no hay penalizaciones por descartes: tocá 🗑️ en las que no vayan e indicá el motivo.</li>`;
+      } else {
+        insightsEl.innerHTML = negInsights.map(txt => `<li class="flex items-start gap-1.5"><span>🚫</span><span>${escapeHtml(txt)}</span></li>`).join("");
+      }
+
+      const reasonsEl = document.getElementById("brain-reasons-breakdown");
+      const rCounts = lp.reason_counts || {};
+      const entries = Object.entries(rCounts).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        reasonsEl.innerHTML = `<div class="muted-text">Sin descartes registrados aún.</div>`;
+      } else {
+        reasonsEl.innerHTML = entries.map(([rid, cnt]) => `
+          <div class="flex items-center justify-between py-1 border-b" style="border-color: var(--border);">
+            <span>${escapeHtml(reasonLabel(rid))}</span>
+            <span class="font-mono-num font-extrabold px-2 py-0.5 rounded card-surface">${cnt}</span>
+          </div>
+        `).join("");
+      }
+
+      const kwEl = document.getElementById("blocked-kw-chips");
+      const kws = Array.isArray(lp.blocked_keywords) ? lp.blocked_keywords : [];
+      if (kws.length === 0) {
+        kwEl.innerHTML = `<span class="text-xs muted-text">Ninguna palabra personalizada bloqueada (el filtro de "todo eléctrico" y "temporarios de verano" ya está activo de fábrica).</span>`;
+      } else {
+        kwEl.innerHTML = kws.map(kw => `
+          <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold bg-red-500/15 text-red-700 dark:text-red-300">
+            ${escapeHtml(kw)}
+            <button type="button" onclick="removeBlockedKeyword('${escapeHtml(kw)}')" class="hover:opacity-70 font-extrabold">✕</button>
+          </span>
+        `).join("");
+      }
+    }
+
+    function openDetailModal(id) {
+      const item = appData.listings.find(x => x.id === id);
+      if (!item) return;
+      const modal = document.getElementById("detail-modal");
+      const box = document.getElementById("detail-content");
+      const links = Array.isArray(item.all_links) && item.all_links.length ? item.all_links : [{ portal: item.portal, url: item.url }];
+      const msg = buildWhatsAppMessage(item);
+      const fuel = estimateMonthlyFuelArs(item.commute_drive_min);
+      const cash = estimateEntryCashArs(item);
+      const checks = (item.visit_checks && typeof item.visit_checks === "object") ? item.visit_checks : {};
+      const mapsDest = encodeURIComponent("Av. de los Lagos 2485, Nordelta, Tigre, Provincia de Buenos Aires");
+      const mapsOrigin = encodeURIComponent((item.address ? item.address + ", " : "") + item.zone + ", Buenos Aires, Argentina");
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${mapsOrigin}&destination=${mapsDest}&travelmode=driving`;
+
+      box.innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md soft-surface">${escapeHtml(item.zone)}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md soft-surface">${typeBadge(item.property_type)}</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-emerald-700 text-white">🎯 ${computeEffectiveScore(item)} pts</span>
+              ${item.is_direct_owner ? `<span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-400 text-black">🏆 Dueño Directo</span>` : ``}
+              ${item.contract_hint ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-md soft-surface">${escapeHtml(item.contract_hint)}</span>` : ``}
+            </div>
+            <h2 class="text-base sm:text-lg font-extrabold leading-snug">${escapeHtml(item.title)}</h2>
+            ${item.address ? `<p class="text-xs muted-text">${escapeHtml(item.address)}</p>` : ``}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openDiscardModal('${item.id}', event)" class="rounded-xl px-2.5 py-1 text-xs font-bold bg-red-500/15 text-red-700 dark:text-red-300">🗑️ Descartar</button>
+            <button onclick="closeDetailModal()" class="soft-surface rounded-xl px-2.5 py-1 text-sm font-bold">✕</button>
+          </div>
+        </div>
+
+        ${Array.isArray(item.images) && item.images.length ? `
+          <div class="flex gap-2 overflow-x-auto pb-2 mb-3">
+            ${item.images.map(u => `<img src="${u}" referrerpolicy="no-referrer" class="h-44 rounded-xl object-cover border" style="border-color:var(--border);" />`).join("")}
+          </div>
+        ` : ``}
+
+        <!-- COSTO MENSUAL + CAJA DE INGRESO PBA -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4 text-xs">
+          <div class="soft-surface rounded-xl p-3">
+            <div class="muted-text text-[11px]">Alquiler + Expensas</div>
+            <div class="text-lg font-extrabold font-mono-num mt-0.5" style="color: var(--brand);">${fmtArs(item.total_ars)}/mes</div>
+            <div class="text-[11px] muted-text mt-0.5">
+              ⛽ + Nafta est.: <strong>${fmtArs(item.total_ars + fuel)}/mes</strong>
+            </div>
+          </div>
+
+          <div class="soft-surface rounded-xl p-3">
+            <div class="muted-text text-[11px]">Efectivo p/ Entrar (PBA)</div>
+            <div class="text-sm font-extrabold font-mono-num mt-0.5">
+              ${item.is_direct_owner ? `${fmtArs(cash.directTotal)} (DD)` : `~${fmtArs(cash.agencyTotal)}`}
+            </div>
+            <div class="text-[10px] muted-text mt-0.5">
+              ${item.is_direct_owner
+                ? `Ahorrás ~${fmtArs(cash.savings)} de comisión`
+                : `Si fuera Dueño Directo: ~${fmtArs(cash.directTotal)}`}
+            </div>
+          </div>
+
+          <div class="soft-surface rounded-xl p-3">
+            <div class="muted-text text-[11px]">Traslado Swiss Medical</div>
+            <div class="text-sm font-extrabold mt-0.5">🚗 ~${item.commute_drive_min} min auto</div>
+            <div class="text-[10px] muted-text mt-0.5 line-clamp-1">🚌 ${escapeHtml(item.commute_transit_info || "Verificar 720/722")}</div>
+            <a href="${mapsUrl}" target="_blank" class="inline-block mt-0.5 text-[11px] font-bold underline" style="color: var(--brand);">🗺️ Ver ruta Maps ↗</a>
+          </div>
+        </div>
+
+        ${item.description_snippet ? `
+          <div class="soft-surface rounded-xl p-3 text-xs mb-4 leading-relaxed">
+            <div class="font-bold mb-1">Resumen extraído del aviso:</div>
+            <p class="muted-text">${escapeHtml(item.description_snippet)}</p>
+          </div>
+        ` : ``}
+
+        <div class="mb-4">
+          <div class="text-xs font-bold mb-1.5">🔗 Abrir publicación original (${links.length}):</div>
+          <div class="flex flex-wrap gap-2">
+            ${links.map(l => `<a href="${l.url}" target="_blank" class="rounded-xl px-3 py-1.5 text-xs font-bold border hover:opacity-80" style="border-color:var(--brand);color:var(--brand);">Ver en ${escapeHtml(l.portal || 'Portal')} ↗</a>`).join("")}
+          </div>
+        </div>
+
+        <!-- RENABAP VERIFICATION BOX INSIDE MODAL -->
+        <div class="soft-surface rounded-xl p-3.5 mb-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="font-extrabold">🛡️ Control Oficial ReNaBaP (Villas / Barrios Populares)</span>
+            ${item.renabap_dist_m != null
+              ? (item.renabap_dist_m <= 160
+                  ? `<span class="px-2 py-0.5 rounded font-extrabold bg-red-600 text-white">🔴 EN VILLA O ENFRENTE (${item.renabap_dist_m}m de ${escapeHtml(item.renabap_nearest)})</span>`
+                  : item.renabap_dist_m <= 360
+                    ? `<span class="px-2 py-0.5 rounded font-extrabold bg-orange-500 text-white">🟠 CERCA: a ${item.renabap_dist_m}m de ${escapeHtml(item.renabap_nearest)}</span>`
+                    : `<span class="px-2 py-0.5 rounded font-extrabold bg-emerald-600 text-white">🟢 DESPEJADO (${item.renabap_dist_m}m al más cercano)</span>`)
+              : `<span class="muted-text text-[11px]">Dirección exacta oculta por el portal</span>`
+            }
+          </div>
+          <div class="flex gap-2 mt-2">
+            <input id="modal-renabap-addr" type="text" value="${escapeHtml(item.address || '')}" placeholder="Si te pasan calle y altura por WhatsApp, escribila acá (ej: Uruguay 473)"
+              class="flex-1 rounded-xl px-3 py-1.5 border" style="background: var(--surface); border-color: var(--border);" />
+            <button type="button" onclick="verifyListingAddressRenabap('${item.id}')" class="rounded-xl px-3 py-1.5 font-bold whitespace-nowrap" style="background: var(--brand); color: var(--brand-fg);">
+              Chequear ReNaBaP
+            </button>
+          </div>
+          <div id="modal-renabap-msg" class="mt-2 text-[11px] font-bold hidden"></div>
+        </div>
+
+        <!-- 7-POINT ZONA NORTE HOUSE/PH CHECKLIST -->
+        <div class="soft-surface rounded-xl p-3.5 mb-4 text-xs">
+          <div class="font-extrabold mb-2">✅ Checklist Anti-Clavada para Visita / Consulta (Zona Norte)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${VISIT_CHECKLIST.map(ck => `
+              <label class="flex items-start gap-2 cursor-pointer py-0.5">
+                <input type="checkbox" class="mt-0.5 visit-ck-box" data-ck="${ck.id}" ${checks[ck.id] ? 'checked' : ''} />
+                <span class="text-[11px] leading-snug">${ck.label}</span>
+              </label>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 text-xs">
+          <div>
+            <label class="block font-bold mb-1">📅 Fecha/hora visita</label>
+            <input id="d-visit" type="text" value="${escapeHtml(item.visit_date || '')}" placeholder="Ej: Sábado 11:00 hs"
+              class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">📞 WhatsApp del anunciante</label>
+            <input id="d-phone" type="text" value="${escapeHtml(item.contact_phone || '')}" placeholder="Ej: 11 5555-4444"
+              class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);" />
+          </div>
+        </div>
+
+        <div class="mb-3 text-xs">
+          <label class="block font-bold mb-1">📝 Notas compartidas (Lara & Lucas)</label>
+          <textarea id="d-notes" rows="2" placeholder="Anoten qué les dijeron, requisitos, sensación de la cuadra..."
+            class="w-full rounded-xl px-3 py-2 border" style="background: var(--surface-soft); border-color: var(--border);">${escapeHtml(item.notes || '')}</textarea>
+        </div>
+
+        <div class="flex justify-end mb-4">
+          <button onclick="saveDetailFields('${item.id}')" class="rounded-xl px-4 py-2 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">
+            💾 Guardar checklist y notas
+          </button>
+        </div>
+
+        <div class="soft-surface rounded-xl p-3 text-xs">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold">📲 Mensaje ganador listo para enviar:</span>
+            <button onclick="copyAndOpenWhatsApp('${item.id}')" class="rounded-lg px-3 py-1 font-bold" style="background: var(--brand); color: var(--brand-fg);">
+              Copiar y Contactar
+            </button>
+          </div>
+          <p class="muted-text text-[11px] select-all">${escapeHtml(msg)}</p>
+        </div>
+      `;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById("detail-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function saveDetailFields(id) {
+      const notes = document.getElementById("d-notes").value;
+      const visit_date = document.getElementById("d-visit").value;
+      const contact_phone = document.getElementById("d-phone").value;
+      const visit_checks = {};
+      document.querySelectorAll(".visit-ck-box").forEach(el => {
+        visit_checks[el.getAttribute("data-ck")] = el.checked;
+      });
+      const fiber_checked = Boolean(visit_checks.fibra_optica);
+      await patchItem(id, { notes, visit_date, contact_phone, visit_checks, fiber_checked });
+      showToast("Notas y checklist guardados ✅");
+    }
+
+    function openManualModal() {
+      const m = document.getElementById("manual-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeManualModal() {
+      const m = document.getElementById("manual-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function submitManual(e) {
+      e.preventDefault();
+      const item = {
+        url: document.getElementById("m-url").value.trim(),
+        title: document.getElementById("m-title").value.trim(),
+        zone: document.getElementById("m-zone").value,
+        property_type: document.getElementById("m-type").value,
+        currency: document.getElementById("m-curr").value,
+        price_original: Number(document.getElementById("m-price").value || 0),
+        expenses_ars: Number(document.getElementById("m-exp").value || 0),
+        has_outdoor: document.getElementById("m-outdoor").checked,
+        is_direct_owner: document.getElementById("m-dd").checked,
+        has_parking: document.getElementById("m-parking").checked,
+        contact_phone: document.getElementById("m-phone").value.trim(),
+        notes: document.getElementById("m-notes").value.trim(),
+        stage: "favorito"
+      };
+      try {
+        const res = await apiCall("POST", { action: "add_manual", item });
+        if (res.item) {
+          appData.listings.unshift(res.item);
+          closeManualModal();
+          e.target.reset();
+          renderAll();
+          showToast("Propiedad agregada a Favoritos ⭐");
+        }
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    function renderPresetLinks() {
+      const grid = document.getElementById("preset-links-grid");
+      if (!grid) return;
+      grid.innerHTML = PRESET_SEARCHES.map(p => `
+        <a href="${p.url}" target="_blank" class="soft-surface rounded-xl p-3.5 block hover:shadow transition">
+          <div class="text-xs font-extrabold mb-1" style="color: var(--brand);">${escapeHtml(p.portal)} ↗</div>
+          <div class="text-[11px] muted-text">${escapeHtml(p.desc)}</div>
+        </a>
+      `).join("");
+    }
+
+    function renderRunsHistory() {
+      const el = document.getElementById("runs-history");
+      if (!el) return;
+      const runs = appData.recent_runs || [];
+      if (!runs.length) {
+        el.innerHTML = `<div class="muted-text">Todavía no hay barridos registrados.</div>`;
+        return;
+      }
+      el.innerHTML = runs.map(r => {
+        const d = new Date(r.ran_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+        return `
+          <div class="soft-surface rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono-num font-semibold">${d}</span>
+            <span>Válidas: <strong>${r.found_total}</strong> · Nuevas: <strong>${r.inserted_new}</strong> · Matches altos: <strong>${r.high_matches_new}</strong></span>
+            <span class="muted-text font-mono-num">USD ref: $${Math.round(r.usd_rate || 0)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderAll() {
+      const allListings = appData.listings || [];
+      const activeOnly = allListings.filter(x => x.stage !== "descartado");
+      const discardedOnly = allListings.filter(x => x.stage === "descartado");
+      const maxCap = Number(appData.config?.max_budget_ars || 1000000);
+      document.getElementById("hdr-budget").textContent = fmtArs(maxCap);
+      document.getElementById("count-discards").textContent = discardedOnly.length;
+
+      document.getElementById("kpi-total").textContent = activeOnly.length;
+      document.getElementById("kpi-matches").textContent = activeOnly.filter(isCoupleMatch).length;
+      document.getElementById("kpi-green-houses").textContent = activeOnly.filter(x =>
+        ["casa", "ph", "duplex"].includes(String(x.property_type || "").toLowerCase()) &&
+        x.has_outdoor && Number(x.total_ars || 0) <= maxCap
+      ).length;
+      document.getElementById("kpi-dd").textContent = activeOnly.filter(x => x.is_direct_owner).length;
+      document.getElementById("kpi-brain").textContent = (appData.learning_profile?.insights || []).length;
+
+      const runs = appData.recent_runs || [];
+      if (runs.length > 0) {
+        const lastDate = new Date(runs[0].ran_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        document.getElementById("last-run-badge").textContent = `Último barrido: ${lastDate} · USD $${Math.round(appData.config?.usd_rate || 1800)}`;
+      }
+
+      document.getElementById("chip-cap").classList.toggle("chip-active", chips.strictCap);
+      document.getElementById("chip-house").classList.toggle("chip-active", chips.onlyHousePh);
+      document.getElementById("chip-outdoor").classList.toggle("chip-active", chips.onlyOutdoor);
+      document.getElementById("chip-dd").classList.toggle("chip-active", chips.onlyDirect);
+      document.getElementById("chip-match").classList.toggle("chip-active", chips.onlyLiked);
+      document.getElementById("chip-pets").classList.toggle("chip-active", chips.hideNoPets);
+
+      const filtered = getFilteredListings();
+      document.getElementById("count-filtered").textContent = filtered.length;
+
+      if (currentView === "grid") {
+        const gridEl = document.getElementById("view-grid");
+        if (filtered.length === 0) {
+          gridEl.innerHTML = `
+            <div class="col-span-full card-surface rounded-2xl p-8 text-center">
+              <div class="text-3xl mb-2">🔍</div>
+              <div class="text-sm font-bold mb-1">No hay propiedades con estos filtros exactos</div>
+              <p class="text-xs muted-text mb-3">Probá desactivar "Tope ≤ $1.000.000" para ver opciones negociables o limpiá los filtros.</p>
+              <button onclick="resetFilters()" class="rounded-xl px-4 py-2 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">Ver todas</button>
+            </div>
+          `;
+        } else {
+          gridEl.innerHTML = filtered.map(renderCard).join("");
+        }
+      }
+
+      if (currentView === "kanban") {
+        const kanbanFiltered = allListings.filter(item => {
+          const zone = document.getElementById("f-zone")?.value || "";
+          if (zone && !String(item.zone || "").toLowerCase().includes(zone.toLowerCase())) return false;
+          if (chips.strictCap && Number(item.total_ars || 0) > maxCap) return false;
+          return true;
+        });
+        renderKanban(kanbanFiltered);
+      }
+
+      if (currentView === "brain") {
+        renderBrainTab();
+      }
+
+      if (currentView === "alerts") {
+        renderRunsHistory();
+      }
+    }
+
+    // =========================================================
+    // RENABAP GEOMETRY & INTERACTIVE LEAFLET MAP ENGINE
+    // =========================================================
+    let renabapGeoJson = null;
+    let renabapRings = [];
+    let leafletMap = null;
+    let leafletMarkersLayer = null;
+    let customPinMarker = null;
+
+    async function ensureRenabapLoaded() {
+      if (renabapGeoJson) return renabapGeoJson;
+      const res = await fetch("./renabap_zona_norte.json");
+      renabapGeoJson = await res.json();
+      renabapRings = [];
+      for (const feat of (renabapGeoJson.features || [])) {
+        const p = feat.properties || {};
+        const name = `${p.nombre_barrio || "Barrio Popular"} (${p.localidad || ""})`.trim();
+        const g = feat.geometry || {};
+        const polys = g.type === "Polygon" ? [g.coordinates] : (g.type === "MultiPolygon" ? g.coordinates : []);
+        for (const poly of polys) {
+          if (poly && poly[0]) {
+            const ring = poly[0];
+            let minLon = 999, maxLon = -999, minLat = 999, maxLat = -999;
+            for (const pt of ring) {
+              if (pt[0] < minLon) minLon = pt[0];
+              if (pt[0] > maxLon) maxLon = pt[0];
+              if (pt[1] < minLat) minLat = pt[1];
+              if (pt[1] > maxLat) maxLat = pt[1];
+            }
+            renabapRings.push({ name, ring, minLon: minLon - 0.015, maxLon: maxLon + 0.015, minLat: minLat - 0.015, maxLat: maxLat + 0.015 });
+          }
+        }
+      }
+      return renabapGeoJson;
+    }
+
+    function pointInRing(lon, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function distToRingMeters(lon, lat, ring) {
+      const kx = 111320 * Math.cos(lat * Math.PI / 180);
+      const ky = 110540;
+      let bestSq = Infinity;
+      for (let i = 0; i < ring.length - 1; i++) {
+        const ax = (ring[i][0] - lon) * kx, ay = (ring[i][1] - lat) * ky;
+        const bx = (ring[i + 1][0] - lon) * kx, by = (ring[i + 1][1] - lat) * ky;
+        const dx = bx - ax, dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        let dSq;
+        if (lenSq <= 1e-9) dSq = ax * ax + ay * ay;
+        else {
+          const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq));
+          const px = ax + t * dx, py = ay + t * dy;
+          dSq = px * px + py * py;
+        }
+        if (dSq < bestSq) bestSq = dSq;
+      }
+      return Math.sqrt(bestSq);
+    }
+
+    async function computeRenabapDistance(lat, lon) {
+      await ensureRenabapLoaded();
+      let bestDist = 99999;
+      let bestName = "";
+      for (const p of renabapRings) {
+        if (lon < p.minLon || lon > p.maxLon || lat < p.minLat || lat > p.maxLat) continue;
+        if (pointInRing(lon, lat, p.ring)) return { dist_m: 0, nearest: p.name };
+        const d = distToRingMeters(lon, lat, p.ring);
+        if (d < bestDist) {
+          bestDist = d;
+          bestName = p.name;
+        }
+      }
+      return { dist_m: Math.round(bestDist), nearest: bestName };
+    }
+
+    function zoneToPartido(zone) {
+      const z = String(zone || "").toLowerCase();
+      if (z.includes("maschwitz") || z.includes("escobar")) return "Escobar";
+      if (z.includes("san fernando") || z.includes("victoria")) return "San Fernando";
+      return "Tigre";
+    }
+
+    async function geocodeAddressAr(streetText, partido) {
+      const url = `https://apis.datos.gob.ar/georef/api/direcciones?direccion=${encodeURIComponent(streetText)}&departamento=${encodeURIComponent(partido)}&provincia=Buenos%20Aires&max=1`;
+      const r = await fetch(url);
+      const d = await r.json();
+      if (d.direcciones && d.direcciones.length > 0) {
+        const u = d.direcciones[0].ubicacion;
+        return { lat: Number(u.lat), lon: Number(u.lon), label: d.direcciones[0].nomenclatura };
+      }
+      // Fallback Nominatim OSM
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(streetText + ", " + partido + ", Buenos Aires, Argentina")}&limit=1`;
+      const nr = await fetch(nomUrl);
+      const nd = await nr.json();
+      if (Array.isArray(nd) && nd.length > 0) {
+        return { lat: Number(nd[0].lat), lon: Number(nd[0].lon), label: nd[0].display_name };
+      }
+      return null;
+    }
+
+    async function verifyListingAddressRenabap(id) {
+      const item = appData.listings.find(x => x.id === id);
+      const inp = document.getElementById("modal-renabap-addr");
+      const msgEl = document.getElementById("modal-renabap-msg");
+      if (!item || !inp || !msgEl) return;
+      const addr = inp.value.trim();
+      if (addr.length < 4) {
+        showToast("Escribí calle y altura (ej: Uruguay 473)");
+        return;
+      }
+      msgEl.classList.remove("hidden");
+      msgEl.textContent = "Buscando coordenadas y midiendo distancia a polígonos ReNaBaP...";
+      try {
+        const geo = await geocodeAddressAr(addr, zoneToPartido(item.zone));
+        if (!geo) {
+          msgEl.textContent = "⚠️ No se encontró esa calle/altura exacta. Probá poner solo 'Calle 1234'.";
+          return;
+        }
+        const check = await computeRenabapDistance(geo.lat, geo.lon);
+        await patchItem(id, {
+          address: addr,
+          lat: geo.lat,
+          lon: geo.lon,
+          renabap_dist_m: check.dist_m,
+          renabap_nearest: check.nearest
+        }, false);
+        openDetailModal(id);
+        if (check.dist_m <= 160) {
+          showToast(`🔴 ALERTA: A ${check.dist_m}m de ReNaBaP ${check.nearest}`);
+        } else {
+          showToast(`🛡️ Verificado: a ${check.dist_m}m de ReNaBaP`);
+        }
+      } catch (err) {
+        msgEl.textContent = "Error al verificar: " + err.message;
+      }
+    }
+
+    async function initOrRefreshRenabapMap() {
+      const box = document.getElementById("renabap-map-box");
+      if (!box || typeof L === "undefined") return;
+      const geo = await ensureRenabapLoaded();
+
+      if (!leafletMap) {
+        leafletMap = L.map("renabap-map-box").setView([-34.415, -58.65], 12);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 18,
+          attribution: "© OpenStreetMap · Polígonos oficiales ReNaBaP"
+        }).addTo(leafletMap);
+
+        L.geoJSON(geo, {
+          style: { color: "#DC2626", weight: 2, fillColor: "#EF4444", fillOpacity: 0.42 },
+          onEachFeature: (feat, layer) => {
+            const p = feat.properties || {};
+            layer.bindPopup(`<strong>🔴 Barrio ReNaBaP: ${escapeHtml(p.nombre_barrio || "")}</strong><br/>${escapeHtml(p.localidad || "")} (${escapeHtml(p.departamento || "")})<br/>Familias aprox.: ${p.familias_aproximadas || "-"}`);
+          }
+        }).addTo(leafletMap);
+
+        // Pin fijo Swiss Medical Nordelta
+        L.circleMarker([-34.4005, -58.6497], {
+          radius: 9, color: "#065F46", weight: 3, fillColor: "#10B981", fillOpacity: 1
+        }).addTo(leafletMap).bindPopup("<strong>🩺 Swiss Medical Nordelta</strong><br/>Av. de los Lagos 2485");
+
+        leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
+      }
+
+      setTimeout(() => leafletMap.invalidateSize(), 120);
+      leafletMarkersLayer.clearLayers();
+      for (const it of (appData.listings || [])) {
+        if (it.stage === "descartado" || it.lat == null || it.lon == null) continue;
+        const color = isCoupleMatch(it) ? "#16A34A" : "#0E746B";
+        const m = L.circleMarker([Number(it.lat), Number(it.lon)], {
+          radius: 7, color: "#FFFFFF", weight: 2, fillColor: color, fillOpacity: 0.95
+        });
+        m.bindPopup(`<strong>${escapeHtml(it.title)}</strong><br/>${fmtArs(it.total_ars)}/mes · ${escapeHtml(it.zone)}<br/>ReNaBaP: ${it.renabap_dist_m}m<br/><button onclick="openDetailModal('${it.id}')" style="margin-top:4px;text-decoration:underline;font-weight:bold;">Abrir ficha en CRM</button>`);
+        m.addTo(leafletMarkersLayer);
+      }
+    }
+
+    async function checkCustomAddressOnMap(e) {
+      e.preventDefault();
+      const addr = document.getElementById("map-addr-input").value.trim();
+      const partido = document.getElementById("map-partido-input").value;
+      const resBox = document.getElementById("map-check-result");
+      resBox.classList.remove("hidden");
+      resBox.style.background = "var(--surface-soft)";
+      resBox.style.color = "var(--fg)";
+      resBox.textContent = "Buscando dirección y calculando distancia exacta a los 314 polígonos ReNaBaP...";
+      try {
+        const geo = await geocodeAddressAr(addr, partido);
+        if (!geo) {
+          resBox.textContent = "⚠️ No encontramos esa calle y altura exacta en " + partido + ". Verificá el nombre de la calle.";
+          return;
+        }
+        const check = await computeRenabapDistance(geo.lat, geo.lon);
+        await initOrRefreshRenabapMap();
+        if (customPinMarker) leafletMap.removeLayer(customPinMarker);
+        customPinMarker = L.marker([geo.lat, geo.lon]).addTo(leafletMap)
+          .bindPopup(`<strong>📍 ${escapeHtml(geo.label)}</strong><br/>Distancia a ReNaBaP: <strong>${check.dist_m} m</strong> (${escapeHtml(check.nearest)})`)
+          .openPopup();
+        leafletMap.setView([geo.lat, geo.lon], 15);
+
+        if (check.dist_m <= 160) {
+          resBox.style.background = "#FEE2E2";
+          resBox.style.color = "#991B1B";
+          resBox.textContent = `🔴 EXCLUIR: Está adentro o enfrente (${check.dist_m} metros) del Barrio Popular ReNaBaP "${check.nearest}".`;
+        } else if (check.dist_m <= 360) {
+          resBox.style.background = "#FFEDD5";
+          resBox.style.color = "#9A3412";
+          resBox.textContent = `🟠 PRECAUCIÓN: Está a ${check.dist_m} metros (~${Math.max(1, Math.round(check.dist_m / 100))} cuadras) de ReNaBaP "${check.nearest}". Revisá el mapa abajo.`;
+        } else {
+          resBox.style.background = "#DCFCE7";
+          resBox.style.color = "#166534";
+          resBox.textContent = `🟢 ZONA DESPEJADA: A ${check.dist_m.toLocaleString("es-AR")} metros del polígono ReNaBaP más cercano ("${check.nearest}").`;
+        }
+      } catch (err) {
+        resBox.textContent = "Error verificando dirección: " + err.message;
+      }
+    }
+
+    // Init
+    applyTheme(localStorage.getItem(STORAGE_THEME) || "claro");
+    selectWho(currentWho);
+    if (authTokenHex) {
+      apiCall("GET").then(data => {
+        appData = data;
+        enterApp();
+      }).catch(() => {
+        localStorage.removeItem(STORAGE_AUTH);
+        authTokenHex = "";
+      });
+    }
+    setInterval(() => {
+      if (authTokenHex && !document.hidden) refreshData(false);
+    }, 45000);
+  </script>
+</body>
+</html>
