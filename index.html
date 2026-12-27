@@ -145,7 +145,7 @@
           <span class="text-2xl">🏡</span>
           <div>
             <div class="flex items-center gap-2">
-              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-semibold muted-text align-middle">v6</span></h1>
+              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-semibold muted-text align-middle">v7</span></h1>
               <span id="active-user-pill" onclick="toggleWho()" title="Clic para cambiar entre Lara y Lucas"
                 class="cursor-pointer text-[11px] font-bold px-2 py-0.5 rounded-full border"></span>
             </div>
@@ -175,6 +175,9 @@
       <!-- VIEW TABS -->
       <div class="max-w-7xl mx-auto px-3 sm:px-6 pb-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-1.5">
+          <button onclick="setView('new')" id="tab-new" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
+            ✨ Lo Nuevo (<span id="count-new">0</span>)
+          </button>
           <button onclick="setView('grid')" id="tab-grid" class="rounded-xl px-3 py-1.5 text-xs font-semibold border transition whitespace-nowrap" style="border-color: var(--border);">
             🗂️ Propiedades (<span id="count-filtered">0</span>)
           </button>
@@ -298,6 +301,36 @@
             Limpiar filtros
           </button>
         </div>
+      </section>
+
+      <!-- VIEW 0: LO NUEVO (ENTRE BARRIDOS / HOY / BAJAS DE PRECIO) -->
+      <section id="view-new" class="hidden space-y-4">
+        <div class="card-surface rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold">✨ Lo Nuevo en el Radar</h2>
+              <p id="new-window-desc" class="text-xs muted-text mt-0.5">Avisos nuevos que entraron entre el último barrido y el anterior.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button type="button" id="new-mode-last_run" onclick="setNewWindow('last_run')" class="rounded-full px-3 py-1 border font-semibold transition" style="border-color: var(--border);">
+                🔄 Último barrido
+              </button>
+              <button type="button" id="new-mode-today" onclick="setNewWindow('today')" class="rounded-full px-3 py-1 border font-semibold transition" style="border-color: var(--border);">
+                📅 Hoy
+              </button>
+              <button type="button" id="new-mode-24h" onclick="setNewWindow('24h')" class="rounded-full px-3 py-1 border font-semibold transition" style="border-color: var(--border);">
+                🕒 Últimas 24 hs
+              </button>
+              <button type="button" id="new-mode-drops" onclick="setNewWindow('drops')" class="rounded-full px-3 py-1 border font-semibold transition" style="border-color: var(--border);">
+                📉 Bajaron de precio
+              </button>
+            </div>
+          </div>
+
+          <div id="new-stats-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <div id="new-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </section>
 
       <!-- VIEW 1: GRID -->
@@ -604,6 +637,7 @@
     let authTokenHex = localStorage.getItem(STORAGE_AUTH) || "";
     let currentWho = localStorage.getItem(STORAGE_WHO) || "lucas";
     let currentView = "grid";
+    let newWindowMode = "last_run";
     let pendingDiscardId = null;
     let selectedDiscardReasons = new Set();
 
@@ -879,18 +913,127 @@
 
     function setView(v) {
       currentView = v;
-      ["grid", "kanban", "map", "brain", "alerts"].forEach(tab => {
+      ["new", "grid", "kanban", "map", "brain", "alerts"].forEach(tab => {
         const btn = document.getElementById("tab-" + tab);
         if (btn) btn.classList.toggle("chip-active", tab === v);
       });
+      document.getElementById("view-new").classList.toggle("hidden", v !== "new");
       document.getElementById("view-grid").classList.toggle("hidden", v !== "grid");
       document.getElementById("view-kanban").classList.toggle("hidden", v !== "kanban");
       document.getElementById("view-map").classList.toggle("hidden", v !== "map");
       document.getElementById("view-brain").classList.toggle("hidden", v !== "brain");
       document.getElementById("view-alerts").classList.toggle("hidden", v !== "alerts");
-      document.getElementById("filters-bar").classList.toggle("hidden", v === "alerts" || v === "brain");
+      document.getElementById("filters-bar").classList.toggle("hidden", v === "alerts" || v === "brain" || v === "new");
       if (v === "map") initOrRefreshRenabapMap();
       renderAll();
+    }
+
+    function setNewWindow(mode) {
+      newWindowMode = mode;
+      renderAll();
+    }
+
+    function getNewWindowListings(mode) {
+      const all = (appData.listings || []).filter(x => x.stage !== "descartado");
+      const runs = Array.isArray(appData.recent_runs) ? appData.recent_runs : [];
+      const now = Date.now();
+      let list = [];
+      let desc = "";
+
+      if (mode === "drops") {
+        list = all.filter(x => x.previous_total_ars && Number(x.previous_total_ars) > Number(x.total_ars || 0));
+        desc = "Propiedades activas cuyo precio bajó respecto a la captura anterior.";
+      } else if (mode === "today") {
+        const todayAr = new Date().toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+        list = all.filter(x => x.first_seen_at && new Date(x.first_seen_at).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) === todayAr);
+        desc = `Propiedades descubiertas hoy (${todayAr}) que no descartaron.`;
+      } else if (mode === "24h") {
+        const cutoff = now - 24 * 60 * 60 * 1000;
+        list = all.filter(x => x.first_seen_at && new Date(x.first_seen_at).getTime() >= cutoff);
+        desc = "Propiedades nuevas ingresadas en las últimas 24 horas.";
+      } else {
+        // last_run: entre el barrido anterior (N-1) y el último (N)
+        if (runs.length >= 2) {
+          const prevTs = new Date(runs[1].ran_at).getTime() - 60000;
+          const lastStr = new Date(runs[0].ran_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          const prevStr = new Date(runs[1].ran_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          list = all.filter(x => x.first_seen_at && new Date(x.first_seen_at).getTime() >= prevTs);
+          desc = `Novedades entre el barrido anterior (${prevStr}) y el último (${lastStr}).`;
+        } else if (runs.length === 1) {
+          const cutoff = new Date(runs[0].ran_at).getTime() - 6 * 60 * 60 * 1000;
+          list = all.filter(x => x.first_seen_at && new Date(x.first_seen_at).getTime() >= cutoff);
+          desc = "Novedades del último barrido registrado.";
+        } else {
+          const cutoff = now - 12 * 60 * 60 * 1000;
+          list = all.filter(x => x.first_seen_at && new Date(x.first_seen_at).getTime() >= cutoff);
+          desc = "Novedades de las últimas 12 horas.";
+        }
+      }
+
+      list.sort((a, b) => {
+        const tsDiff = new Date(b.first_seen_at || 0).getTime() - new Date(a.first_seen_at || 0).getTime();
+        if (mode === "drops") {
+          const da = (Number(a.previous_total_ars || 0) - Number(a.total_ars || 0));
+          const db = (Number(b.previous_total_ars || 0) - Number(b.total_ars || 0));
+          if (db !== da) return db - da;
+        }
+        if (Math.abs(tsDiff) > 60000) return tsDiff;
+        return computeEffectiveScore(b) - computeEffectiveScore(a);
+      });
+
+      return { list, desc };
+    }
+
+    function renderNewTab() {
+      ["last_run", "today", "24h", "drops"].forEach(m => {
+        const b = document.getElementById("new-mode-" + m);
+        if (b) b.classList.toggle("chip-active", m === newWindowMode);
+      });
+
+      const { list, desc } = getNewWindowListings(newWindowMode);
+      const descEl = document.getElementById("new-window-desc");
+      if (descEl) descEl.textContent = desc;
+
+      const ddCnt = list.filter(x => x.is_direct_owner).length;
+      const agencyCnt = list.filter(x => matchesSourceFilter(x, "inmobiliaria")).length;
+      const dropsCnt = (appData.listings || []).filter(x => x.stage !== "descartado" && x.previous_total_ars && Number(x.previous_total_ars) > Number(x.total_ars || 0)).length;
+
+      const strip = document.getElementById("new-stats-strip");
+      if (strip) {
+        strip.innerHTML = `
+          <div class="soft-surface rounded-xl px-3 py-2">
+            <div class="text-[10px] muted-text font-semibold">En esta vista</div>
+            <div class="text-base font-extrabold font-mono-num">${list.length}</div>
+          </div>
+          <div class="soft-surface rounded-xl px-3 py-2">
+            <div class="text-[10px] muted-text font-semibold">🏢 Inmobiliarias locales</div>
+            <div class="text-base font-extrabold font-mono-num">${agencyCnt}</div>
+          </div>
+          <div class="soft-surface rounded-xl px-3 py-2">
+            <div class="text-[10px] muted-text font-semibold">🏆 Dueño Directo</div>
+            <div class="text-base font-extrabold font-mono-num">${ddCnt}</div>
+          </div>
+          <div class="soft-surface rounded-xl px-3 py-2">
+            <div class="text-[10px] muted-text font-semibold">📉 Bajas de precio activas</div>
+            <div class="text-base font-extrabold font-mono-num">${dropsCnt}</div>
+          </div>
+        `;
+      }
+
+      const grid = document.getElementById("new-grid");
+      if (!grid) return;
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full card-surface rounded-2xl p-8 text-center">
+            <div class="text-3xl mb-2">✨</div>
+            <div class="text-sm font-bold mb-1">No entraron propiedades nuevas en esta ventana</div>
+            <p class="text-xs muted-text mb-3">Probá cambiar a <strong>📅 Hoy</strong>, <strong>🕒 Últimas 24 hs</strong> o <strong>📉 Bajaron de precio</strong>.</p>
+            <button onclick="setNewWindow('today')" class="rounded-xl px-4 py-2 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">Ver lo de hoy</button>
+          </div>
+        `;
+      } else {
+        grid.innerHTML = list.map(renderCard).join("");
+      }
     }
 
     function matchesSourceFilter(item, sourceVal) {
@@ -1790,6 +1933,12 @@
 
       const filtered = getFilteredListings();
       document.getElementById("count-filtered").textContent = filtered.length;
+      const newCountEl = document.getElementById("count-new");
+      if (newCountEl) newCountEl.textContent = getNewWindowListings("last_run").list.length;
+
+      if (currentView === "new") {
+        renderNewTab();
+      }
 
       if (currentView === "grid") {
         const gridEl = document.getElementById("view-grid");
