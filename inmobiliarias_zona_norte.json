@@ -1,0 +1,592 @@
+[
+  {
+    "name": "Inmobiliaria Puricelli",
+    "lat": -34.4133,
+    "lon": -58.691968,
+    "address": "Av. Alvear 2819, Benavídez",
+    "zone": "Benavídez",
+    "phone": "+54 11 4935-7568",
+    "website": "https://www.puricelliprop.com.ar",
+    "monitored": true
+  },
+  {
+    "name": "Izrastzoff Propiedades",
+    "lat": -34.40014,
+    "lon": -58.650489,
+    "address": "Calle del Caminante 30, Edif. Puerta Norte II, Of. 233, Nordelta",
+    "zone": "Nordelta",
+    "phone": "+54 11 5273-1008",
+    "website": "https://www.izr.com.ar",
+    "monitored": true
+  },
+  {
+    "name": "L.J. Ramos Brokers Inmobiliarios",
+    "lat": -34.40084,
+    "lon": -58.651389,
+    "address": "Calle del Caminante 30, Edif. Puerta Norte II, Of. 230, Nordelta",
+    "zone": "Nordelta",
+    "phone": "+54 11 4871-5991",
+    "website": "https://www.ljramos.com.ar",
+    "monitored": true
+  },
+  {
+    "name": "Serrano Propiedades",
+    "lat": -34.400999,
+    "lon": -58.653117,
+    "address": "Pasaje de las Ciencias 75, Edif. North Coral Plaza, Nordelta",
+    "zone": "Nordelta",
+    "phone": "+54 11 5914-5000",
+    "website": "https://serranoprop.com",
+    "monitored": true
+  },
+  {
+    "name": "Imberini Propiedades",
+    "lat": -34.415531,
+    "lon": -58.585502,
+    "address": "Emilio Mitre 88, Tigre",
+    "zone": "Tigre",
+    "phone": "+54 9 11 6454-6496",
+    "website": "https://www.imberinipropiedades.com.ar",
+    "monitored": true
+  },
+  {
+    "name": "Inmobiliaria Firmeza",
+    "lat": -34.446999,
+    "lon": -58.547623,
+    "address": "Henry Dunant 1116, San Fernando",
+    "zone": "San Fernando",
+    "phone": "+54 11 4746-7036",
+    "website": "https://inmobiliariafirmeza.com",
+    "monitored": true
+  },
+  {
+    "name": "Capasso",
+    "lat": -34.469619,
+    "lon": -58.756704,
+    "address": "Directorio, Tortuguitas",
+    "zone": "Benavídez",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Ferrari",
+    "lat": -34.468747,
+    "lon": -58.755134,
+    "address": "Benavídez",
+    "zone": "Benavídez",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "José Uría",
+    "lat": -34.471128,
+    "lon": -58.759569,
+    "address": "Luis María Drago, Benavídez",
+    "zone": "Benavídez",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Rivas",
+    "lat": -34.46936,
+    "lon": -58.75628,
+    "address": "Benavídez",
+    "zone": "Benavídez",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Amarilla",
+    "lat": -34.496452,
+    "lon": -58.636072,
+    "address": "Don Torcuato",
+    "zone": "Don Torcuato",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Ana Cotino",
+    "lat": -34.493663,
+    "lon": -58.630882,
+    "address": "Avenida Ángel Torcuato de Alvear, Don Torcuato",
+    "zone": "Don Torcuato",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Clarich",
+    "lat": -34.488982,
+    "lon": -58.621555,
+    "address": "Avenida Ángel Torcuato de Alvear, Don Torcuato",
+    "zone": "Don Torcuato",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Guoglielmi",
+    "lat": -34.491694,
+    "lon": -58.626478,
+    "address": "Avenida Ángel Torcuato de Alvear, Don Torcuato",
+    "zone": "Don Torcuato",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Inmobiliaria Castro Yob",
+    "lat": -34.489264,
+    "lon": -58.660645,
+    "address": "Avenida del Libertador General San Martín, Don Torcuato",
+    "zone": "Don Torcuato",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Cabrera",
+    "lat": -34.459847,
+    "lon": -58.629947,
+    "address": "Avenida Boulogne sur Mer, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Carlino Propedades",
+    "lat": -34.459377,
+    "lon": -58.63522,
+    "address": "Tucumán, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "D'Alessandro",
+    "lat": -34.45372,
+    "lon": -58.643513,
+    "address": "Avenida de los Constituyentes, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Demo Propiedades",
+    "lat": -34.485752,
+    "lon": -58.723338,
+    "address": "Francisco Beiró, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Demo Propiedades",
+    "lat": -34.490811,
+    "lon": -58.727109,
+    "address": "Padre Stoppler, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Demo Propiedades",
+    "lat": -34.487946,
+    "lon": -58.725037,
+    "address": "Hipólito Bouchard, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "González Propiedades",
+    "lat": -34.492722,
+    "lon": -58.705194,
+    "address": "Ejército de los Andes, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Mancini",
+    "lat": -34.487991,
+    "lon": -58.725369,
+    "address": "El Callao, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Nissi",
+    "lat": -34.453796,
+    "lon": -58.647296,
+    "address": "General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Torres Propiedades",
+    "lat": -34.4932,
+    "lon": -58.705537,
+    "address": "Ejército de los Andes, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Vazquez",
+    "lat": -34.458903,
+    "lon": -58.636996,
+    "address": "Avenida de los Constituyentes, General Pacheco",
+    "zone": "General Pacheco",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Bustamante Propiedades",
+    "lat": -34.442744,
+    "lon": -58.754656,
+    "address": "Golf Club Golfers 2950, Alberti",
+    "zone": "Ingeniero Maschwitz",
+    "phone": "+54 348 4218115",
+    "website": "https://www.bustamantepropiedades.com/",
+    "monitored": false
+  },
+  {
+    "name": "Nazareth propiedades",
+    "lat": -34.422239,
+    "lon": -58.737282,
+    "address": "Boulevard Presidente Perón, Garin",
+    "zone": "Ingeniero Maschwitz",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Analía Larocca",
+    "lat": -34.417326,
+    "lon": -58.597282,
+    "address": "Rincón de Milberg",
+    "zone": "Rincón de Milberg",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "MEC Propiedades",
+    "lat": -34.421907,
+    "lon": -58.592298,
+    "address": "Avenida Santa María de las Conchas 2168, Rincón de Milberg",
+    "zone": "Rincón de Milberg",
+    "phone": "",
+    "website": "https://www.mecpropiedades.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "Santroni Propiedades",
+    "lat": -34.423129,
+    "lon": -58.590531,
+    "address": "Avenida Santa María de las Conchas 2035, Rincón de Milberg",
+    "zone": "Rincón de Milberg",
+    "phone": "",
+    "website": "https://www.santroni.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "Bettatis",
+    "lat": -34.439864,
+    "lon": -58.557873,
+    "address": "Sarmiento, San Fernando",
+    "zone": "San Fernando",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Di Fonzo Propiedades",
+    "lat": -34.440479,
+    "lon": -58.555938,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón 1097, San Fernando",
+    "zone": "San Fernando",
+    "phone": "+54 11 4745-1634",
+    "website": "https://www.difonzoprop.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "Gabriel Gonzalez",
+    "lat": -34.444474,
+    "lon": -58.550471,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón, San Fernando",
+    "zone": "San Fernando",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Gervasio Ipuche",
+    "lat": -34.440395,
+    "lon": -58.557389,
+    "address": "Constitución, San Fernando",
+    "zone": "San Fernando",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Papucci Propiedades",
+    "lat": -34.436067,
+    "lon": -58.561314,
+    "address": "San Fernando",
+    "zone": "San Fernando",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Pascual Folino",
+    "lat": -34.441037,
+    "lon": -58.556553,
+    "address": "Constitución 1100, San Fernando",
+    "zone": "San Fernando",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Century 21 Canedo",
+    "lat": -34.422304,
+    "lon": -58.591874,
+    "address": "Tigre",
+    "zone": "Tigre",
+    "phone": "",
+    "website": "https://c21canedo.com/",
+    "monitored": false
+  },
+  {
+    "name": "Reimax Data Lagos",
+    "lat": -34.423454,
+    "lon": -58.584337,
+    "address": "Tigre",
+    "zone": "Tigre",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Santiago",
+    "lat": -34.42798,
+    "lon": -58.591784,
+    "address": "Avenida Santiago de Liniers, Tigre",
+    "zone": "Tigre",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Ana Valencia Propiedades",
+    "lat": -34.482222,
+    "lon": -58.555878,
+    "address": "Avenida Sucre 1762, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4737-4040",
+    "website": "https://www.anavalencia.com/",
+    "monitored": false
+  },
+  {
+    "name": "Arnaus",
+    "lat": -34.482679,
+    "lon": -58.555898,
+    "address": "Avenida Sucre 1708, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4719-7777",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Chozas",
+    "lat": -34.454652,
+    "lon": -58.536823,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón 3450, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4746-4900",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Chozas",
+    "lat": -34.455136,
+    "lon": -58.540292,
+    "address": "Santamarina 1302, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Darrigo",
+    "lat": -34.452029,
+    "lon": -58.539746,
+    "address": "Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "De Brasi",
+    "lat": -34.458294,
+    "lon": -58.531026,
+    "address": "Avenida Centenario 2299, Beccar",
+    "zone": "Victoria",
+    "phone": "+54 11 4747-4042",
+    "website": "https://debrasi.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "De Laforé",
+    "lat": -34.461263,
+    "lon": -58.527209,
+    "address": "Avenida Centenario 1912, Beccar",
+    "zone": "Victoria",
+    "phone": "+54 11 4742-5945",
+    "website": "https://delafore.com/",
+    "monitored": false
+  },
+  {
+    "name": "Forastieri",
+    "lat": -34.453707,
+    "lon": -58.539301,
+    "address": "Doctor Alfredo Palacios 1182, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4746-2872",
+    "website": "https://www.forastieriprop.com/",
+    "monitored": false
+  },
+  {
+    "name": "Inmobiliaria Pettinaro",
+    "lat": -34.457042,
+    "lon": -58.564525,
+    "address": "Avenida Nicolás Avellaneda 3000, Virreyes",
+    "zone": "Victoria",
+    "phone": "+54 11 4744-0000",
+    "website": "https://pettinaro.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "MEC Propiedades",
+    "lat": -34.454687,
+    "lon": -58.532223,
+    "address": "Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Majo Arvas Propiedades",
+    "lat": -34.457169,
+    "lon": -58.522196,
+    "address": "Avenida del Libertador 17610, Beccar",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "http://majoarvas.com/",
+    "monitored": false
+  },
+  {
+    "name": "Marcelo Olmeda",
+    "lat": -34.455707,
+    "lon": -58.535846,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Pablo Petrocelli",
+    "lat": -34.471093,
+    "lon": -58.522573,
+    "address": "General Paz, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "https://pablopetrocelli.com/",
+    "monitored": false
+  },
+  {
+    "name": "RE/MAX",
+    "lat": -34.493172,
+    "lon": -58.546731,
+    "address": "Avenida Diego Carman, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "RE/MAX",
+    "lat": -34.446971,
+    "lon": -58.542669,
+    "address": "Avenida del Libertador 2458, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4745-4300",
+    "website": "https://www.remax.com.ar/es-ar/oficinas/gran-buenos-aires-zona-norte/san-fernando/remax-norte/9",
+    "monitored": false
+  },
+  {
+    "name": "Reynolds",
+    "lat": -34.482874,
+    "lon": -58.555517,
+    "address": "Avenida Sucre 1699, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "",
+    "monitored": false
+  },
+  {
+    "name": "Solucion Inmobiliaria",
+    "lat": -34.471156,
+    "lon": -58.523365,
+    "address": "Don Bosco, Victoria",
+    "zone": "Victoria",
+    "phone": "",
+    "website": "https://solucioninmobiliaria.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "Vacani Propiedades",
+    "lat": -34.454707,
+    "lon": -58.537117,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón 3433, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4746-7574",
+    "website": "https://www.vacanipropiedades.com.ar/",
+    "monitored": false
+  },
+  {
+    "name": "Zona Norte Inmobiliaria",
+    "lat": -34.450347,
+    "lon": -58.542709,
+    "address": "Avenida Presidente Teniente General Juan Domingo Perón 2710, Victoria",
+    "zone": "Victoria",
+    "phone": "+54 11 4745-8067",
+    "website": "http://www.zninmobiliaria.com.ar/",
+    "monitored": false
+  }
+]

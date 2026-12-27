@@ -145,7 +145,7 @@
           <span class="text-2xl">🏡</span>
           <div>
             <div class="flex items-center gap-2">
-              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-semibold muted-text align-middle">v5</span></h1>
+              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-semibold muted-text align-middle">v6</span></h1>
               <span id="active-user-pill" onclick="toggleWho()" title="Clic para cambiar entre Lara y Lucas"
                 class="cursor-pointer text-[11px] font-bold px-2 py-0.5 rounded-full border"></span>
             </div>
@@ -222,7 +222,7 @@
 
       <!-- FILTERS BAR -->
       <section id="filters-bar" class="card-surface rounded-2xl p-3.5 mb-4 space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
           <input id="f-search" type="text" oninput="renderAll()" placeholder="🔍 Buscar barrio, calle, patio, parrilla..."
             class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
             style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);" />
@@ -241,6 +241,15 @@
             <option value="Don Torcuato">Don Torcuato</option>
             <option value="Troncos del Talar">Troncos del Talar / Bancalari</option>
             <option value="Nordelta">Nordelta / Villanueva</option>
+          </select>
+
+          <select id="f-source" onchange="onSourceFilterChange()"
+            class="rounded-xl px-3 py-2 text-xs border focus:outline-none"
+            style="background: var(--surface-soft); border-color: var(--border); color: var(--fg);">
+            <option value="">🔎 Origen: Todos</option>
+            <option value="inmobiliaria">🏢 Inmobiliarias locales (web directa)</option>
+            <option value="portal">🌐 Portales web (ML / ZP / AP)</option>
+            <option value="dueno_directo">🏆 Dueño Directo</option>
           </select>
 
           <select id="f-stage" onchange="renderAll()"
@@ -317,6 +326,9 @@
               <button type="button" id="btn-toggle-flood" onclick="toggleFloodLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
                 🌊 Ocultar Zonas Hídricas
               </button>
+              <button type="button" id="btn-toggle-agencies" onclick="toggleAgenciesLayer()" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold">
+                🏢 Ocultar Inmobiliarias
+              </button>
               <a href="https://riesgohidrico.ada.gba.gov.ar/inicio/mapas-de-peligrosidad-lujan/" target="_blank" class="soft-surface rounded-xl px-3 py-1.5 text-xs font-bold hover:opacity-80">
                 💧 Mapa ADA Cuenca Luján ↗
               </a>
@@ -328,6 +340,7 @@
             <span>🟢 <strong>Match Lara+Lucas</strong></span>
             <span>🏆 <strong>Dueño Directo</strong></span>
             <span>🔵 <strong>Inmobiliaria</strong></span>
+            <span>🏢 <strong>Inmobiliarias (oficinas)</strong></span>
             <span>🟥 <strong>ReNaBaP (Villas)</strong></span>
             <span>🟣 <strong>Zonas de Precaución</strong></span>
             <span>🌊 <strong>Arroyos, Bañados y Riberas</strong></span>
@@ -880,14 +893,40 @@
       renderAll();
     }
 
+    function matchesSourceFilter(item, sourceVal) {
+      if (!sourceVal) return true;
+      const portalStr = String(item.portal || "");
+      const isPortal = /mercadolibre|zonaprop|argenprop|clar[ií]n/i.test(portalStr);
+      const isManual = /manual/i.test(portalStr);
+      if (sourceVal === "dueno_directo") return Boolean(item.is_direct_owner);
+      if (sourceVal === "portal") return isPortal;
+      if (sourceVal === "inmobiliaria") return !item.is_direct_owner && !isPortal && !isManual;
+      return true;
+    }
+
+    function onSourceFilterChange() {
+      const sel = document.getElementById("f-source");
+      chips.onlyDirect = Boolean(sel && sel.value === "dueno_directo");
+      renderAll();
+    }
+
     function toggleChip(key) {
       chips[key] = !chips[key];
+      if (key === "onlyDirect") {
+        const sel = document.getElementById("f-source");
+        if (sel) {
+          if (chips.onlyDirect) sel.value = "dueno_directo";
+          else if (sel.value === "dueno_directo") sel.value = "";
+        }
+      }
       renderAll();
     }
 
     function resetFilters() {
       document.getElementById("f-search").value = "";
       document.getElementById("f-zone").value = "";
+      const srcEl = document.getElementById("f-source");
+      if (srcEl) srcEl.value = "";
       document.getElementById("f-stage").value = "activos";
       document.getElementById("f-sort").value = "score";
       chips.strictCap = false;
@@ -906,13 +945,14 @@
     function getFilteredListings() {
       const q = (document.getElementById("f-search")?.value || "").trim().toLowerCase();
       const zone = document.getElementById("f-zone")?.value || "";
+      const sourceFilter = document.getElementById("f-source")?.value || "";
       const stageFilter = document.getElementById("f-stage")?.value || "activos";
       const sortBy = document.getElementById("f-sort")?.value || "score";
       const maxCap = Number(appData.config?.max_budget_ars || 1000000);
       const blockedKws = appData.learning_profile?.blocked_keywords || [];
 
       let list = (appData.listings || []).filter(item => {
-        if (currentView === "grid") {
+        if (currentView === "grid" || currentView === "map") {
           if (stageFilter === "activos" && item.stage === "descartado") return false;
           if (stageFilter !== "activos" && stageFilter !== "todos" && item.stage !== stageFilter) return false;
         }
@@ -921,6 +961,7 @@
           if (blockedKws.some(kw => kw && fullHay.includes(kw))) return false;
         }
         if (zone && !String(item.zone || "").toLowerCase().includes(zone.toLowerCase())) return false;
+        if (!matchesSourceFilter(item, sourceFilter)) return false;
         if (chips.strictCap && Number(item.total_ars || 0) > maxCap) return false;
         if (chips.onlyHousePh && !["casa", "ph", "duplex"].includes(String(item.property_type || "").toLowerCase())) return false;
         if (chips.onlyOutdoor && !item.has_outdoor) return false;
@@ -1769,7 +1810,9 @@
       if (currentView === "kanban") {
         const kanbanFiltered = allListings.filter(item => {
           const zone = document.getElementById("f-zone")?.value || "";
+          const sourceFilter = document.getElementById("f-source")?.value || "";
           if (zone && !String(item.zone || "").toLowerCase().includes(zone.toLowerCase())) return false;
+          if (!matchesSourceFilter(item, sourceFilter)) return false;
           if (chips.strictCap && Number(item.total_ars || 0) > maxCap) return false;
           return true;
         });
@@ -1799,9 +1842,11 @@
     let renabapGeoLayer = null;
     let dangerLayer = null;
     let floodWmsLayer = null;
+    let agenciesLayer = null;
     let renabapVisible = true;
     let dangerVisible = true;
     let floodVisible = true;
+    let agenciesVisible = true;
     let customPinMarker = null;
 
     const CAUTION_POLYGONS = [
@@ -1879,11 +1924,25 @@
       }
     }
 
+    function toggleAgenciesLayer() {
+      if (!leafletMap || !agenciesLayer) return;
+      const btn = document.getElementById("btn-toggle-agencies");
+      if (agenciesVisible) {
+        leafletMap.removeLayer(agenciesLayer);
+        agenciesVisible = false;
+        if (btn) btn.textContent = "🏢 Mostrar Inmobiliarias";
+      } else {
+        agenciesLayer.addTo(leafletMap);
+        agenciesVisible = true;
+        if (btn) btn.textContent = "🏢 Ocultar Inmobiliarias";
+      }
+    }
+
     async function ensureRenabapLoaded() {
       if (renabapGeoJson) return renabapGeoJson;
       const urls = location.protocol === "file:"
-        ? ["https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=7"]
-        : ["./renabap_zona_norte.json?v=7", "https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=7"];
+        ? ["https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=8"]
+        : ["./renabap_zona_norte.json?v=8", "https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=8"];
       for (const u of urls) {
         try {
           const res = await fetch(u);
@@ -2043,8 +2102,8 @@
         // Capa Hídrica Específica (451 arroyos, ríos, canales y bañados/humedales reales de Zona Norte)
         floodWmsLayer = L.layerGroup().addTo(leafletMap);
         const hydroUrls = location.protocol === "file:"
-          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=7"]
-          : ["./hidrico_zona_norte.json?v=7", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=7"];
+          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"]
+          : ["./hidrico_zona_norte.json?v=8", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"];
         (async () => {
           for (const hu of hydroUrls) {
             try {
@@ -2098,6 +2157,52 @@
         }).addTo(leafletMap).bindPopup("<strong>🩺 Swiss Medical Nordelta</strong><br/>Av. de los Lagos 2485 (Destino Lara)");
 
         leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
+
+        // Capa de Inmobiliarias de la Zona (oficinas físicas + 6 monitoreadas destacadas)
+        agenciesLayer = L.layerGroup().addTo(leafletMap);
+        const agencyUrls = location.protocol === "file:"
+          ? ["https://lukasval.github.io/crm-alquiler-nordelta/inmobiliarias_zona_norte.json?v=8"]
+          : ["./inmobiliarias_zona_norte.json?v=8", "https://lukasval.github.io/crm-alquiler-nordelta/inmobiliarias_zona_norte.json?v=8"];
+        (async () => {
+          for (const au of agencyUrls) {
+            try {
+              const ar = await fetch(au);
+              if (ar.ok) {
+                const agencies = await ar.json();
+                for (const ag of (Array.isArray(agencies) ? agencies : [])) {
+                  if (ag.lat == null || ag.lon == null) continue;
+                  const isMon = Boolean(ag.monitored);
+                  const icon = L.divIcon({
+                    className: "",
+                    html: `<div style="width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;background:${isMon ? '#0F766E' : '#4338CA'};border:2px solid ${isMon ? '#FBBF24' : '#FFFFFF'};box-shadow:0 2px 5px rgba(0,0,0,0.35);">🏢</div>`,
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11],
+                    popupAnchor: [0, -10]
+                  });
+                  const cleanDigits = String(ag.phone || "").replace(/\D/g, "");
+                  const waLink = cleanDigits.length >= 8
+                    ? `https://wa.me/${cleanDigits.startsWith("54") ? cleanDigits : ("549" + cleanDigits.replace(/^0|^15/, ""))}`
+                    : "";
+                  const gmapsQuery = encodeURIComponent(`${ag.name}, ${ag.address || ag.zone || ""}, Buenos Aires, Argentina`);
+                  const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${gmapsQuery}`;
+                  L.marker([Number(ag.lat), Number(ag.lon)], { icon }).bindPopup(`
+                    <div style="width:220px;font-family:Inter,sans-serif;font-size:12px;">
+                      <div style="font-weight:800;color:#0F172A;font-size:13px;">${escapeHtml(ag.name)}</div>
+                      ${isMon ? `<div style="display:inline-block;margin:3px 0;padding:2px 6px;border-radius:6px;background:#CCFBF1;color:#0F766E;font-size:10px;font-weight:800;">🤖 Monitoreada por el radar</div>` : ``}
+                      <div style="color:#475569;font-size:11px;margin:2px 0 6px;">📍 ${escapeHtml(ag.address || ag.zone || "Zona Norte")}${ag.zone ? ` · ${escapeHtml(ag.zone)}` : ``}</div>
+                      ${ag.phone ? `<div style="font-size:11px;margin-bottom:6px;">📞 <a href="tel:${escapeHtml(ag.phone)}" style="color:#0F766E;font-weight:700;">${escapeHtml(ag.phone)}</a>${waLink ? ` · <a href="${waLink}" target="_blank" style="color:#15803D;font-weight:700;">WhatsApp ↗</a>` : ``}</div>` : ``}
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${ag.website ? `<a href="${escapeHtml(ag.website)}" target="_blank" style="flex:1;text-align:center;background:#0F766E;color:#fff;text-decoration:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">🌐 Sitio web ↗</a>` : ``}
+                        <a href="${gmapsUrl}" target="_blank" style="flex:1;text-align:center;background:#E2E8F0;color:#0F172A;text-decoration:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">📍 Google Maps ↗</a>
+                      </div>
+                    </div>
+                  `).addTo(agenciesLayer);
+                }
+                break;
+              }
+            } catch (e) {}
+          }
+        })();
 
         // Cargar polígonos ReNaBaP en segundo plano sin bloquear los pines
         ensureRenabapLoaded().then(geo => {
