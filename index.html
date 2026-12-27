@@ -139,13 +139,13 @@
   <!-- MAIN APP -->
   <div id="app-root" class="hidden">
     <!-- HEADER -->
-    <header class="sticky top-0 z-30 backdrop-blur-md border-b" style="background: color-mix(in srgb, var(--surface) 92%, transparent); border-color: var(--border);">
+    <header class="sticky top-0 z-[1200] backdrop-blur-md border-b" style="background: color-mix(in srgb, var(--surface) 92%, transparent); border-color: var(--border);">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <span class="text-2xl">🏡</span>
           <div>
             <div class="flex items-center gap-2">
-              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte</h1>
+              <h1 class="text-base sm:text-lg font-extrabold leading-none">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-semibold muted-text align-middle">v5</span></h1>
               <span id="active-user-pill" onclick="toggleWho()" title="Clic para cambiar entre Lara y Lucas"
                 class="cursor-pointer text-[11px] font-bold px-2 py-0.5 rounded-full border"></span>
             </div>
@@ -1882,8 +1882,8 @@
     async function ensureRenabapLoaded() {
       if (renabapGeoJson) return renabapGeoJson;
       const urls = location.protocol === "file:"
-        ? ["https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json"]
-        : ["./renabap_zona_norte.json", "https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json"];
+        ? ["https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=7"]
+        : ["./renabap_zona_norte.json?v=7", "https://lukasval.github.io/crm-alquiler-nordelta/renabap_zona_norte.json?v=7"];
       for (const u of urls) {
         try {
           const res = await fetch(u);
@@ -2043,8 +2043,8 @@
         // Capa Hídrica Específica (451 arroyos, ríos, canales y bañados/humedales reales de Zona Norte)
         floodWmsLayer = L.layerGroup().addTo(leafletMap);
         const hydroUrls = location.protocol === "file:"
-          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json"]
-          : ["./hidrico_zona_norte.json", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json"];
+          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=7"]
+          : ["./hidrico_zona_norte.json?v=7", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=7"];
         (async () => {
           for (const hu of hydroUrls) {
             try {
