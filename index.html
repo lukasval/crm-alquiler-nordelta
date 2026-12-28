@@ -112,7 +112,7 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #renabap-map-box { isolation: isolate; position: relative; z-index: 1; }
+    #renabap-map-box, #triage-mini-map { isolation: isolate; position: relative; z-index: 1; }
     input[type="range"] { accent-color: var(--brand); }
   </style>
 </head>
@@ -167,7 +167,7 @@
           <div class="w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0" style="background: var(--brand); color: var(--brand-fg);">🏡</div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-sm sm:text-base font-editorial font-bold leading-none truncate">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-normal muted-text">v8</span></h1>
+              <h1 class="text-sm sm:text-base font-editorial font-bold leading-none truncate">Alquiler Zona Norte <span class="text-[10px] font-mono-num font-normal muted-text">v8.1</span></h1>
               <!-- Segmented Profile Switcher (Stitch Pattern) -->
               <div class="inline-flex items-center p-0.5 rounded-full border text-[11px]" style="background: var(--surface-soft); border-color: var(--border);" role="group" aria-label="Perfil activo">
                 <button type="button" id="hdr-who-lara" onclick="switchProfile('lara')" class="px-2.5 py-0.5 rounded-full font-bold transition">🩺 Lara</button>
@@ -406,9 +406,9 @@
         <div id="new-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
       </section>
 
-      <!-- VIEW 0B: TRIAJE RÁPIDO DE PAREJA (Stitch Screen 2: Tinder Mode) -->
+      <!-- VIEW 0B: TRIAJE RÁPIDO DE PAREJA (Cockpit: Todas las Fotos + Mapa en Vivo) -->
       <section id="view-triage" class="hidden">
-        <div id="triage-container" class="max-w-xl mx-auto"></div>
+        <div id="triage-container" class="max-w-5xl mx-auto"></div>
       </section>
 
       <!-- VIEW 1: GRID EXPLORER -->
@@ -907,6 +907,17 @@
     <div id="detail-content" class="card-surface w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto"></div>
   </div>
 
+  <!-- MODAL: ALL PHOTOS MOSAIC -->
+  <div id="all-photos-modal" onclick="if(event.target===this) closeAllPhotosModal()" class="fixed inset-0 z-[2250] hidden items-center justify-center p-3 sm:p-6 bg-black/80">
+    <div class="card-surface w-full max-w-4xl rounded-2xl p-4 sm:p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 id="all-photos-title" class="text-sm sm:text-base font-editorial font-bold truncate">Todas las fotos</h3>
+        <button type="button" onclick="closeAllPhotosModal()" class="soft-surface rounded-full px-3 py-1 text-xs font-bold">✕ Cerrar</button>
+      </div>
+      <div id="all-photos-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
   <!-- FULLSCREEN PHOTO LIGHTBOX -->
   <div id="lightbox-modal" onclick="if(event.target===this) closeLightbox()" class="fixed inset-0 z-[2300] hidden items-center justify-center bg-black/90 p-3">
     <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 rounded-full w-10 h-10 bg-white/15 text-white text-lg font-bold hover:bg-white/25">✕</button>
@@ -937,6 +948,13 @@
     let pendingDiscardId = null;
     let selectedDiscardReasons = new Set();
     let skippedTriageIds = new Set();
+    let triageScope = "all";
+    let lastTriageAction = null;
+    let triageLeafletMap = null;
+    let triageDynamicLayer = null;
+    let triageOverlayLayer = null;
+    let hydroGeoJson = null;
+    let hydroFeaturesParsed = [];
     let compareIds = [];
     let activeWaTemplate = "intro";
     let currentDetailId = null;
@@ -1413,6 +1431,10 @@
       ensureAgenciesCatalogLoaded().then(() => {
         if (currentView === "alerts") renderAgenciesOutreach();
       });
+      // Pre-cargar capas territoriales (ReNaBaP + Hídrica) en segundo plano para alertas automáticas y mini-mapa de Triaje
+      Promise.allSettled([ensureRenabapLoaded(), ensureHydroLoaded()]).then(() => {
+        renderAll();
+      });
       setView(currentView);
       renderAll();
     }
@@ -1604,9 +1626,92 @@
     }
 
     // =========================================================
-    // TRIAJE RÁPIDO DE PAREJA (Point 2: Tinder Mode)
+    // TRIAJE RÁPIDO DE PAREJA 2.0 (Todas las Fotos + Mapa en Vivo + Undo + Scopes)
     // =========================================================
-    function getTriageQueue() {
+    function setTriageScope(sc) {
+      triageScope = sc;
+      renderAll();
+    }
+
+    function setCardImgIndex(id, idx, e) {
+      if (e) e.stopPropagation();
+      cardImgIndex[id] = idx;
+      if (currentView === "triage") {
+        const heroImg = document.getElementById("triage-main-photo");
+        const counterEl = document.getElementById("triage-photo-counter");
+        const item = (appData.listings || []).find(x => x.id === id);
+        const imgs = Array.isArray(item?.images) ? item.images : [];
+        if (heroImg && imgs[idx]) {
+          heroImg.src = imgs[idx];
+          heroImg.setAttribute("onclick", `openLightbox('${id}', ${idx})`);
+        }
+        if (counterEl && imgs.length) counterEl.textContent = `📷 ${idx + 1}/${imgs.length}`;
+        document.querySelectorAll(".triage-thumb-btn").forEach((btn, bIdx) => {
+          btn.style.borderColor = bIdx === idx ? "var(--brand)" : "transparent";
+          btn.style.opacity = bIdx === idx ? "1" : "0.68";
+        });
+        return;
+      }
+      renderAll();
+    }
+
+    function openAllPhotosModal(id, e) {
+      if (e) e.stopPropagation();
+      const item = (appData.listings || []).find(x => x.id === id);
+      if (!item) return;
+      const imgs = Array.isArray(item.images) ? item.images : [];
+      if (!imgs.length) return;
+      document.getElementById("all-photos-title").textContent = `📷 ${imgs.length} fotos · ${item.zone} · ${fmtArs(item.total_ars)} · ${item.title}`;
+      document.getElementById("all-photos-grid").innerHTML = imgs.map((u, i) => `
+        <div class="relative rounded-xl overflow-hidden border cursor-zoom-in" style="border-color: var(--border); background: var(--surface-soft);" onclick="openLightbox('${item.id}', ${i}, event)">
+          <img src="${u}" referrerpolicy="no-referrer" class="w-full h-60 sm:h-64 object-cover" loading="lazy" />
+          <span class="absolute top-2 left-2 rounded-full px-2.5 py-0.5 text-[11px] font-mono-num font-bold bg-black/70 text-white">Foto ${i + 1} de ${imgs.length}</span>
+        </div>
+      `).join("");
+      const m = document.getElementById("all-photos-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeAllPhotosModal() {
+      const m = document.getElementById("all-photos-modal");
+      if (!m) return;
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function recordTriageUndo(item, wasSkip = false) {
+      lastTriageAction = {
+        id: item.id,
+        title: item.title,
+        wasSkip,
+        prevPatch: {
+          stage: item.stage,
+          lara_vote: Number(item.lara_vote || 0),
+          lucas_vote: Number(item.lucas_vote || 0),
+          discard_reasons: Array.isArray(item.discard_reasons) ? [...item.discard_reasons] : [],
+          discard_note: item.discard_note || ""
+        }
+      };
+    }
+
+    async function undoLastTriageAction() {
+      if (!lastTriageAction) return;
+      const act = lastTriageAction;
+      lastTriageAction = null;
+      if (act.wasSkip) {
+        skippedTriageIds.delete(act.id);
+        showToast("↩️ Propiedad recuperada al Triaje");
+        renderAll();
+        return;
+      }
+      await patchItem(act.id, act.prevPatch, true);
+      showToast("↩️ Último voto/descarte deshecho");
+    }
+
+    function getTriageQueue(scopeOverride = null) {
+      const sc = scopeOverride || triageScope || "all";
+      const maxCap = Number(appData.config?.max_budget_ars || 1000000);
       const blockedKws = appData.learning_profile?.blocked_keywords || [];
       const queue = (appData.listings || []).filter(item => {
         if (item.stage === "descartado") return false;
@@ -1616,6 +1721,14 @@
           const fullHay = `${item.title} ${item.description_snippet || ""}`.toLowerCase();
           if (blockedKws.some(kw => kw && fullHay.includes(kw))) return false;
         }
+        if (sc === "partner" && getPartnerVote(item) < 1) return false;
+        if (sc === "green_houses") {
+          const isH = ["casa", "ph", "duplex"].includes(String(item.property_type || "").toLowerCase());
+          if (!isH || !item.has_outdoor || Number(item.total_ars || 0) > maxCap) return false;
+        }
+        if (sc === "direct_agency") {
+          if (!item.is_direct_owner && !matchesSourceFilter(item, "inmobiliaria")) return false;
+        }
         return true;
       });
 
@@ -1623,12 +1736,17 @@
         const pa = getPartnerVote(a) >= 1 ? 1 : 0;
         const pb = getPartnerVote(b) >= 1 ? 1 : 0;
         if (pb !== pa) return pb - pa;
+        const ha = (Array.isArray(a.images) && a.images.length > 0) ? 1 : 0;
+        const hb = (Array.isArray(b.images) && b.images.length > 0) ? 1 : 0;
+        if (hb !== ha) return hb - ha;
         return computeEffectiveScore(b) - computeEffectiveScore(a);
       });
       return queue;
     }
 
     function skipTriageItem(id) {
+      const item = (appData.listings || []).find(x => x.id === id);
+      if (item) recordTriageUndo(item, true);
       skippedTriageIds.add(id);
       renderAll();
     }
@@ -1646,6 +1764,7 @@
         openDiscardModal(id, e);
         return;
       }
+      recordTriageUndo(item, false);
       const partnerLiked = getPartnerVote(item) >= 1;
       const field = currentWho === "lara" ? "lara_vote" : "lucas_vote";
       const patch = { [field]: val };
@@ -1660,19 +1779,172 @@
       }
     }
 
+    async function verifyTriageInlineAddress(id, e) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById("triage-inline-addr");
+      const item = (appData.listings || []).find(x => x.id === id);
+      if (!inp || !item) return;
+      const addr = inp.value.trim();
+      if (addr.length < 4) {
+        showToast("Escribí calle y altura (ej: Garibaldi 4336)");
+        return;
+      }
+      showToast("Buscando calle exacta y midiendo riesgos...");
+      try {
+        const geo = await geocodeAddressAr(addr, zoneToPartido(item.zone));
+        if (!geo) {
+          showToast("⚠️ No se encontró esa calle exacta en " + zoneToPartido(item.zone));
+          return;
+        }
+        const check = await computeRenabapDistance(geo.lat, geo.lon);
+        await patchItem(id, {
+          address: addr,
+          lat: geo.lat,
+          lon: geo.lon,
+          geo_precision: "exact",
+          renabap_dist_m: check.dist_m,
+          renabap_nearest: check.nearest
+        }, false);
+        showToast(`📍 Ubicada exacta · ReNaBaP a ${check.dist_m}m`);
+      } catch (err) {
+        showToast("Error geocodificando: " + err.message);
+      }
+    }
+
+    function destroyTriageMiniMap() {
+      if (triageLeafletMap) {
+        try { triageLeafletMap.remove(); } catch (e) {}
+        triageLeafletMap = null;
+        triageDynamicLayer = null;
+        triageOverlayLayer = null;
+      }
+    }
+
+    function renderTriageMiniMap(item) {
+      const el = document.getElementById("triage-mini-map");
+      if (!el || typeof L === "undefined") return;
+      const lat = item.lat != null ? Number(item.lat) : -34.415;
+      const lon = item.lon != null ? Number(item.lon) : -58.65;
+      const isExact = item.geo_precision === "exact";
+      const zoom = isExact ? 15 : 13;
+
+      // Recrear instancia limpia si el contenedor DOM cambió tras re-render
+      if (triageLeafletMap && triageLeafletMap.getContainer() !== el) {
+        destroyTriageMiniMap();
+      }
+      if (!triageLeafletMap) {
+        triageLeafletMap = L.map("triage-mini-map", { zoomControl: true, attributionControl: false }).setView([lat, lon], zoom);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19
+        }).addTo(triageLeafletMap);
+        triageOverlayLayer = L.layerGroup().addTo(triageLeafletMap);
+        triageDynamicLayer = L.layerGroup().addTo(triageLeafletMap);
+
+        // Capas territoriales de contexto en el mini-mapa (Precaución, Hídrica y ReNaBaP)
+        for (const cz of CAUTION_POLYGONS) {
+          L.polygon(cz.coords, { color: "#7E22CE", weight: 1.5, dashArray: "4 4", fillColor: "#A855F7", fillOpacity: 0.2 })
+            .bindPopup(`<strong>🟣 Precaución: ${escapeHtml(cz.name)}</strong>`)
+            .addTo(triageOverlayLayer);
+        }
+        ensureHydroLoaded().then(hgeo => {
+          if (hgeo && triageOverlayLayer) {
+            L.geoJSON(hgeo, {
+              style: feat => (feat.properties?.kind === "wetland")
+                ? { color: "#0284C7", weight: 1, fillColor: "#38BDF8", fillOpacity: 0.38 }
+                : { color: "#0284C7", weight: 3, opacity: 0.55 }
+            }).addTo(triageOverlayLayer);
+          }
+        }).catch(() => {});
+        ensureRenabapLoaded().then(rgeo => {
+          if (rgeo && triageOverlayLayer) {
+            L.geoJSON(rgeo, {
+              style: { color: "#DC2626", weight: 1.5, fillColor: "#EF4444", fillOpacity: 0.35 },
+              onEachFeature: (feat, layer) => {
+                const p = feat.properties || {};
+                layer.bindPopup(`<strong>🔴 ReNaBaP: ${escapeHtml(p.nombre_barrio || "")}</strong>`);
+              }
+            }).addTo(triageOverlayLayer);
+          }
+        }).catch(() => {});
+      } else {
+        triageLeafletMap.setView([lat, lon], zoom);
+      }
+
+      triageDynamicLayer.clearLayers();
+      // Pin Swiss Medical Nordelta + línea punteada directa
+      const swissCoords = [-34.4005, -58.6497];
+      L.circleMarker(swissCoords, { radius: 7, color: "#FFFFFF", weight: 2, fillColor: "#10B981", fillOpacity: 1 })
+        .bindPopup("🩺 Swiss Medical Nordelta")
+        .addTo(triageDynamicLayer);
+      L.polyline([[lat, lon], swissCoords], { color: "#003629", weight: 1.8, dashArray: "5 5", opacity: 0.65 })
+        .addTo(triageDynamicLayer);
+
+      // Pin o radio de la propiedad actual
+      if (!isExact) {
+        L.circle([lat, lon], { radius: 450, color: "#0284C7", weight: 1.5, dashArray: "4 4", fillColor: "#38BDF8", fillOpacity: 0.15 })
+          .addTo(triageDynamicLayer);
+      }
+      L.circleMarker([lat, lon], {
+        radius: 9,
+        color: "#FFFFFF",
+        weight: 2.5,
+        dashArray: isExact ? null : "3 3",
+        fillColor: item.is_direct_owner ? "#F59E0B" : "#003629",
+        fillOpacity: 0.98
+      }).bindPopup(`<strong>${escapeHtml(item.address || item.zone)}</strong><br/>${isExact ? '📍 Ubicación exacta' : '⭕ Centro aproximado de ' + escapeHtml(item.zone)}`)
+        .addTo(triageDynamicLayer);
+
+      setTimeout(() => { if (triageLeafletMap) triageLeafletMap.invalidateSize(); }, 90);
+    }
+
     function renderTriageTab() {
       const box = document.getElementById("triage-container");
       if (!box) return;
+      const allPendingCnt = getTriageQueue("all").length;
+      const partnerPendingCnt = getTriageQueue("partner").length;
+      const greenPendingCnt = getTriageQueue("green_houses").length;
+      const directAgencyCnt = getTriageQueue("direct_agency").length;
       const queue = getTriageQueue();
+
+      const scopeBar = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" onclick="setTriageScope('all')" class="rounded-full px-3 py-1 border font-bold transition ${triageScope === 'all' ? 'chip-active' : 'card-surface'}" style="border-color: var(--border);">
+              📋 Todas (<span class="font-mono-num">${allPendingCnt}</span>)
+            </button>
+            <button type="button" onclick="setTriageScope('partner')" class="rounded-full px-3 py-1 border font-bold transition ${triageScope === 'partner' ? 'chip-accent-active' : 'card-surface'}" style="border-color: var(--border);">
+              👀 Gustó a ${getPartnerName()} (<span class="font-mono-num">${partnerPendingCnt}</span>)
+            </button>
+            <button type="button" onclick="setTriageScope('green_houses')" class="rounded-full px-3 py-1 border font-bold transition ${triageScope === 'green_houses' ? 'chip-active' : 'card-surface'}" style="border-color: var(--border);">
+              🏡 Casa/PH c/Verde ≤$1M (<span class="font-mono-num">${greenPendingCnt}</span>)
+            </button>
+            <button type="button" onclick="setTriageScope('direct_agency')" class="rounded-full px-3 py-1 border font-bold transition ${triageScope === 'direct_agency' ? 'chip-active' : 'card-surface'}" style="border-color: var(--border);">
+              🏢 Inmobiliaria local / DD (<span class="font-mono-num">${directAgencyCnt}</span>)
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs">
+            ${lastTriageAction ? `
+              <button type="button" onclick="undoLastTriageAction()" class="rounded-full px-3 py-1 font-bold border shadow-sm hover:opacity-90" style="background: var(--surface); border-color: var(--brand); color: var(--brand);">
+                ↩️ Deshacer anterior
+              </button>
+            ` : ``}
+            <span class="hidden xl:inline muted-text text-[11px]">Teclado: ← Descartar · ↓ Pasar · → ❤️ · ↑ 🔥 · Espacio Foto</span>
+          </div>
+        </div>
+      `;
+
       if (queue.length === 0) {
-        box.innerHTML = `
+        destroyTriageMiniMap();
+        box.innerHTML = scopeBar + `
           <div class="card-surface rounded-2xl p-8 text-center space-y-3">
             <div class="text-4xl">🎉</div>
-            <h2 class="text-xl font-editorial font-bold">¡Estás al día con el radar!</h2>
-            <p class="text-xs muted-text">Ya votaste todas las propiedades activas como <strong>${currentWho === 'lara' ? '🩺 Lara' : '💻 Lucas'}</strong>.</p>
+            <h2 class="text-xl font-editorial font-bold">${triageScope === 'all' ? '¡Estás al día con todo el radar!' : 'No quedan pendientes en este filtro de Triaje'}</h2>
+            <p class="text-xs muted-text">Perfil activo: <strong>${currentWho === 'lara' ? '🩺 Lara' : '💻 Lucas'}</strong>.</p>
             <div class="flex flex-wrap justify-center gap-2 pt-2">
+              ${triageScope !== 'all' ? `<button onclick="setTriageScope('all')" class="rounded-full px-4 py-2 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">Ver todas las pendientes (${allPendingCnt})</button>` : ``}
               ${skippedTriageIds.size > 0 ? `<button onclick="resetSkippedTriage()" class="soft-surface rounded-full px-4 py-2 text-xs font-bold">↺ Revisar ${skippedTriageIds.size} salteadas</button>` : ``}
-              <button onclick="setView('compare')" class="rounded-full px-4 py-2 text-xs font-bold" style="background: var(--brand); color: var(--brand-fg);">⚖️ Ir al Comparador Finalista</button>
+              <button onclick="setView('compare')" class="soft-surface rounded-full px-4 py-2 text-xs font-bold">⚖️ Ir al Comparador Finalista</button>
             </div>
           </div>
         `;
@@ -1683,6 +1955,7 @@
       const partnerV = getPartnerVote(item);
       const partnerName = getPartnerName();
       const { score, reasons } = getEffectiveScoreBreakdown(item);
+      const terrAlerts = getTerritorialAlerts(item);
       const imgs = Array.isArray(item.images) ? item.images : [];
       const imgIdx = imgs.length ? ((cardImgIndex[item.id] || 0) % imgs.length) : 0;
       const img = imgs.length > 0 ? imgs[imgIdx] : "";
@@ -1691,13 +1964,11 @@
       const cash = estimateEntryCashArs(item);
       const svUrl = buildStreetViewUrl(item);
       const routeUrl = buildMapsRouteUrl(item);
+      const isExact = item.geo_precision === "exact";
 
-      box.innerHTML = `
-        <div class="flex items-center justify-between text-xs mb-2 px-1">
-          <span class="font-bold">⚡ Triaje Rápido · <span class="font-mono-num">${queue.length}</span> pendientes de tu voto</span>
-          <span class="hidden sm:inline muted-text text-[11px]">Teclado: ← Descartar · ↓ Pasar · → ❤️ · ↑ 🔥 · Espacio Foto</span>
-        </div>
+      destroyTriageMiniMap();
 
+      box.innerHTML = scopeBar + `
         <article id="triage-hero-card" data-item-id="${item.id}" class="card-surface rounded-3xl overflow-hidden shadow-lg">
           ${partnerV >= 1 ? `
             <div class="px-4 py-2 text-xs font-bold flex items-center justify-between" style="background: var(--accent); color: var(--accent-fg);">
@@ -1706,93 +1977,170 @@
             </div>
           ` : ``}
 
-          <div class="relative h-72 sm:h-80 w-full overflow-hidden select-none" style="background: var(--surface-soft);"
-            ontouchstart="onTriageTouchStart(event)" ontouchend="onTriageTouchEnd(event, '${item.id}')">
-            ${img
-              ? `<img src="${img}" alt="" referrerpolicy="no-referrer" onclick="openLightbox('${item.id}', ${imgIdx})" class="w-full h-full object-cover cursor-zoom-in" />`
-              : `<div class="w-full h-full flex flex-col items-center justify-center opacity-50"><span class="text-4xl">🏡</span><span class="text-xs font-bold mt-1">${escapeHtml(item.zone)}</span></div>`
-            }
-            ${imgs.length > 1 ? `
-              <button type="button" onclick="slideCardImg('${item.id}', -1, event)" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white font-bold text-lg flex items-center justify-center hover:bg-black/85">‹</button>
-              <button type="button" onclick="slideCardImg('${item.id}', 1, event)" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white font-bold text-lg flex items-center justify-center hover:bg-black/85">›</button>
-              <span class="absolute bottom-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-mono-num font-bold bg-black/75 text-white">📷 ${imgIdx + 1}/${imgs.length}</span>
-            ` : ``}
-            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
-              <span class="rounded-full px-3 py-1 text-xs font-extrabold shadow" style="background: var(--brand); color: var(--brand-fg);">🎯 ${score} pts</span>
-              <span class="rounded-full px-2.5 py-1 text-xs font-bold shadow bg-black/75 text-white">${typeBadge(item.property_type)}</span>
-              ${item.is_direct_owner ? `<span class="rounded-full px-2.5 py-1 text-xs font-extrabold shadow bg-amber-400 text-black">🏆 Dueño Directo</span>` : ``}
-            </div>
-            <button type="button" onclick="openDetailModal('${item.id}')" class="absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-bold bg-black/75 text-white hover:bg-black">
-              📄 Ver ficha completa
-            </button>
-          </div>
-
-          <div class="p-4 sm:p-5 space-y-3">
-            <div class="flex items-start justify-between gap-2">
+          <div class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- COLUMNA IZQUIERDA: FOTO PROTAGONISTA + TIRA COMPLETA DE TODAS LAS FOTOS -->
+            <div class="lg:col-span-7 flex flex-col justify-between border-b lg:border-b-0 lg:border-r" style="border-color: var(--border); background: var(--surface-soft);">
               <div>
-                <div class="text-2xl font-extrabold font-mono-num" style="color: var(--brand);">
-                  ${total > 0 ? fmtArs(total) : 'Consultar'}<span class="text-xs font-normal muted-text">/mes</span>
+                <div class="relative h-72 sm:h-80 lg:h-[360px] w-full overflow-hidden select-none"
+                  ontouchstart="onTriageTouchStart(event)" ontouchend="onTriageTouchEnd(event, '${item.id}')">
+                  ${img
+                    ? `<img id="triage-main-photo" src="${img}" alt="" referrerpolicy="no-referrer" onclick="openLightbox('${item.id}', ${imgIdx})" class="w-full h-full object-cover cursor-zoom-in" />`
+                    : `<div class="w-full h-full flex flex-col items-center justify-center opacity-55"><span class="text-4xl">🏡</span><span class="text-xs font-bold mt-1">Sin fotos en el portal · ${escapeHtml(item.zone)}</span></div>`
+                  }
+                  ${imgs.length > 1 ? `
+                    <button type="button" onclick="slideCardImg('${item.id}', -1, event)" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white font-bold text-lg flex items-center justify-center hover:bg-black/85">‹</button>
+                    <button type="button" onclick="slideCardImg('${item.id}', 1, event)" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white font-bold text-lg flex items-center justify-center hover:bg-black/85">›</button>
+                    <span id="triage-photo-counter" class="absolute bottom-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-mono-num font-bold bg-black/75 text-white">📷 ${imgIdx + 1}/${imgs.length}</span>
+                  ` : ``}
+                  <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                    <span class="rounded-full px-3 py-1 text-xs font-extrabold shadow" style="background: var(--brand); color: var(--brand-fg);">🎯 ${score} pts</span>
+                    <span class="rounded-full px-2.5 py-1 text-xs font-bold shadow bg-black/75 text-white">${typeBadge(item.property_type)}</span>
+                    ${item.is_direct_owner ? `<span class="rounded-full px-2.5 py-1 text-xs font-extrabold shadow bg-amber-400 text-black">🏆 Dueño Directo</span>` : ``}
+                  </div>
+                  <div class="absolute bottom-3 left-3 flex items-center gap-1.5">
+                    <button type="button" onclick="openDetailModal('${item.id}')" class="rounded-full px-3 py-1 text-xs font-bold bg-black/75 text-white hover:bg-black">
+                      📄 Ficha y Checklist
+                    </button>
+                    ${imgs.length > 1 ? `
+                      <button type="button" onclick="openAllPhotosModal('${item.id}', event)" class="rounded-full px-3 py-1 text-xs font-bold bg-black/75 text-white hover:bg-black">
+                        🖼️ Ver las ${imgs.length} grandes
+                      </button>
+                    ` : ``}
+                  </div>
                 </div>
-                <div class="text-xs muted-text font-mono-num">
-                  ⛽ Real c/GNC: <strong>${fmtArs(total + fuel)}</strong> · Entrada PBA: <strong>~${fmtArs(item.is_direct_owner ? cash.directTotal : cash.agencyTotal)}</strong>
+
+                <!-- TIRA VISUAL CON TODAS LAS FOTOS DE LA PROPIEDAD AL MISMO TIEMPO -->
+                ${imgs.length > 1 ? `
+                  <div class="p-2.5">
+                    <div class="flex items-center justify-between text-[11px] px-0.5 mb-1.5">
+                      <span class="font-bold">📷 Todas las fotos del aviso (${imgs.length}) — tocá o pasá el mouse para cambiar:</span>
+                      <button type="button" onclick="openAllPhotosModal('${item.id}', event)" class="underline font-bold" style="color: var(--brand);">Abrir mosaico</button>
+                    </div>
+                    <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                      ${imgs.map((u, idx) => `
+                        <button type="button"
+                          onmouseenter="setCardImgIndex('${item.id}', ${idx}, event)"
+                          onclick="setCardImgIndex('${item.id}', ${idx}, event)"
+                          ondblclick="openLightbox('${item.id}', ${idx}, event)"
+                          class="triage-thumb-btn relative h-16 sm:h-20 rounded-xl overflow-hidden border-2 transition"
+                          style="border-color: ${idx === imgIdx ? 'var(--brand)' : 'transparent'}; opacity: ${idx === imgIdx ? '1' : '0.68'};">
+                          <img src="${u}" referrerpolicy="no-referrer" class="w-full h-full object-cover" loading="lazy" />
+                          <span class="absolute bottom-0.5 right-1 text-[9px] font-mono-num font-bold px-1 rounded bg-black/65 text-white">${idx + 1}</span>
+                        </button>
+                      `).join("")}
+                    </div>
+                  </div>
+                ` : `
+                  <div class="p-3 text-xs muted-text flex items-center justify-between">
+                    <span>${imgs.length === 1 ? 'Este aviso tiene 1 sola foto publicada.' : 'Este aviso no trajo fotos en la portada.'}</span>
+                    <a href="${item.url}" target="_blank" class="font-bold underline" style="color: var(--brand);">Abrir en ${escapeHtml(item.portal)} ↗</a>
+                  </div>
+                `}
+              </div>
+
+              ${item.description_snippet ? `
+                <div class="px-3.5 pb-3 text-[11px] muted-text leading-relaxed border-t pt-2.5" style="border-color: var(--border);">
+                  <strong class="text-xs" style="color: var(--fg);">Extracto:</strong> ${escapeHtml(item.description_snippet.slice(0, 260))}${item.description_snippet.length > 260 ? '…' : ''}
+                </div>
+              ` : ``}
+            </div>
+
+            <!-- COLUMNA DERECHA: PRECIO + ALERTAS TERRITORIALES + MINI-MAPA INTERACTIVO + BOTONERA -->
+            <div class="lg:col-span-5 p-4 flex flex-col justify-between space-y-3">
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-2xl font-extrabold font-mono-num" style="color: var(--brand);">
+                      ${total > 0 ? fmtArs(total) : 'Consultar'}<span class="text-xs font-normal muted-text">/mes</span>
+                    </div>
+                    <div class="text-[11px] muted-text font-mono-num">
+                      ⛽ c/GNC: <strong>${fmtArs(total + fuel)}</strong> · Entrar PBA: <strong>~${fmtArs(item.is_direct_owner ? cash.directTotal : cash.agencyTotal)}</strong>
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <span class="inline-block text-xs font-bold px-3 py-1 rounded-full soft-surface">${escapeHtml(item.zone)}</span>
+                    <div class="text-[10px] muted-text mt-0.5 font-mono-num">${queue.length} restantes</div>
+                  </div>
+                </div>
+
+                <h3 class="text-base sm:text-lg font-editorial font-bold leading-snug">${escapeHtml(item.title)}</h3>
+
+                <!-- Chips de Score + Cruce Territorial Automático (ReNaBaP + Precaución + Arroyos) -->
+                <div class="flex flex-wrap gap-1 text-[10px]">
+                  ${terrAlerts.map(a => `<span class="rounded-full px-2.5 py-0.5 font-extrabold ${a.cls}">${escapeHtml(a.label)}</span>`).join("")}
+                  ${item.renabap_dist_m != null
+                    ? (item.renabap_dist_m <= 360
+                        ? `<span class="rounded-full px-2.5 py-0.5 font-extrabold bg-orange-500/20 text-orange-800 dark:text-orange-200">⚠️ ReNaBaP a ${item.renabap_dist_m}m</span>`
+                        : `<span class="rounded-full px-2.5 py-0.5 font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🛡️ ReNaBaP ${item.renabap_dist_m}m</span>`)
+                    : ``}
+                  ${item.rooms ? `<span class="rounded-full px-2 py-0.5 soft-surface font-mono-num font-bold">${item.rooms} amb</span>` : ``}
+                  ${item.area_total_m2 ? `<span class="rounded-full px-2 py-0.5 soft-surface font-mono-num font-bold">${Math.round(item.area_total_m2)} m²</span>` : ``}
+                  ${reasons.slice(0, 4).map(r => `<span class="rounded-full px-2 py-0.5 font-bold soft-surface">${escapeHtml(r)}</span>`).join("")}
+                </div>
+
+                <!-- MINI-MAPA TERRITORIAL EN VIVO DENTRO DEL TRIAJE -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold">${isExact ? '📍 ' + escapeHtml(item.address || 'Calle exacta verificada') : '⭕ Zona aprox. (' + escapeHtml(item.zone) + ')'}</span>
+                    <span class="muted-text text-[10px]">🟥 ReNaBaP · 🟣 Precaución · 🌊 Hídrico</span>
+                  </div>
+                  <div id="triage-mini-map" class="w-full rounded-2xl border overflow-hidden" style="height: 205px; border-color: var(--border);"></div>
+
+                  ${!isExact ? `
+                    <form onsubmit="verifyTriageInlineAddress('${item.id}', event)" class="flex gap-1.5 pt-0.5">
+                      <input id="triage-inline-addr" type="text" placeholder="¿Sabés calle y altura? Ubicá acá (ej: Italia 1200)"
+                        class="flex-1 rounded-full px-3 py-1 text-[11px] border" style="background: var(--surface-soft); border-color: var(--border);" />
+                      <button type="submit" class="rounded-full px-3 py-1 text-[11px] font-bold" style="background: var(--brand); color: var(--brand-fg);">Ubicar</button>
+                    </form>
+                  ` : ``}
+
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                    <a href="${svUrl}" target="_blank" class="soft-surface rounded-full px-2.5 py-1 font-bold hover:opacity-85">
+                      🚶 Street View ↗
+                    </a>
+                    <a href="${routeUrl}" target="_blank" class="soft-surface rounded-full px-2.5 py-1 font-bold hover:opacity-85">
+                      🚗 ~${item.commute_drive_min}m Swiss Med ↗
+                    </a>
+                    <a href="${item.url}" target="_blank" class="soft-surface rounded-full px-2.5 py-1 font-bold hover:opacity-85 ml-auto">
+                      🔗 ${escapeHtml(item.portal)} ↗
+                    </a>
+                  </div>
                 </div>
               </div>
-              <span class="text-xs font-bold px-3 py-1 rounded-full soft-surface">${escapeHtml(item.zone)}</span>
-            </div>
 
-            <h3 class="text-lg font-editorial font-bold leading-snug">${escapeHtml(item.title)}</h3>
-            ${item.address ? `<p class="text-xs muted-text">📍 ${escapeHtml(item.address)}</p>` : ``}
-
-            <!-- Transparent Score Breakdown Pills (Point 4) -->
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              ${reasons.slice(0, 6).map(r => `<span class="rounded-full px-2.5 py-0.5 font-bold soft-surface">${escapeHtml(r)}</span>`).join("")}
-              ${item.rooms ? `<span class="rounded-full px-2.5 py-0.5 soft-surface font-mono-num">${item.rooms} amb</span>` : ``}
-              ${item.area_total_m2 ? `<span class="rounded-full px-2.5 py-0.5 soft-surface font-mono-num">${Math.round(item.area_total_m2)} m²</span>` : ``}
-              ${item.renabap_dist_m != null ? `<span class="rounded-full px-2.5 py-0.5 font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🛡️ ReNaBaP ${item.renabap_dist_m}m</span>` : ``}
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <a href="${svUrl}" target="_blank" class="soft-surface rounded-full px-3 py-1.5 font-bold hover:opacity-85">
-                🚶 Ver cuadra en Street View ↗
-              </a>
-              <a href="${routeUrl}" target="_blank" class="soft-surface rounded-full px-3 py-1.5 font-bold hover:opacity-85">
-                🚗 ~${item.commute_drive_min} min a Swiss Medical ↗
-              </a>
-              <a href="${item.url}" target="_blank" class="soft-surface rounded-full px-3 py-1.5 font-bold hover:opacity-85 ml-auto">
-                🔗 ${escapeHtml(item.portal)} ↗
-              </a>
-            </div>
-
-            <!-- Big Tactile Decision Bar -->
-            <div class="grid grid-cols-4 gap-2 pt-2 border-t" style="border-color: var(--border);">
-              <button type="button" onclick="triageVote('${item.id}', -1, event)"
-                class="rounded-2xl py-3 text-xs font-bold border transition hover:bg-red-500/15 flex flex-col items-center gap-0.5"
-                style="background: var(--surface-soft); border-color: var(--border);">
-                <span class="text-lg">🗑️</span>
-                <span>Descartar</span>
-              </button>
-              <button type="button" onclick="skipTriageItem('${item.id}')"
-                class="rounded-2xl py-3 text-xs font-bold border transition hover:opacity-85 flex flex-col items-center gap-0.5"
-                style="background: var(--surface-soft); border-color: var(--border);">
-                <span class="text-lg">⏭️</span>
-                <span>Pasar</span>
-              </button>
-              <button type="button" onclick="triageVote('${item.id}', 1, event)"
-                class="rounded-2xl py-3 text-xs font-bold transition hover:opacity-95 flex flex-col items-center gap-0.5"
-                style="background: var(--brand); color: var(--brand-fg);">
-                <span class="text-lg">❤️</span>
-                <span>Me gusta</span>
-              </button>
-              <button type="button" onclick="triageVote('${item.id}', 2, event)"
-                class="rounded-2xl py-3 text-xs font-bold transition hover:opacity-95 flex flex-col items-center gap-0.5"
-                style="background: var(--accent); color: var(--accent-fg);">
-                <span class="text-lg">🔥</span>
-                <span>¡La quiero!</span>
-              </button>
+              <!-- BARRA DE DECISIÓN TÁCTIL -->
+              <div class="grid grid-cols-4 gap-2 pt-2.5 border-t" style="border-color: var(--border);">
+                <button type="button" onclick="triageVote('${item.id}', -1, event)"
+                  class="rounded-2xl py-2.5 text-xs font-bold border transition hover:bg-red-500/15 flex flex-col items-center gap-0.5"
+                  style="background: var(--surface-soft); border-color: var(--border);">
+                  <span class="text-base">🗑️</span>
+                  <span>Descartar</span>
+                </button>
+                <button type="button" onclick="skipTriageItem('${item.id}')"
+                  class="rounded-2xl py-2.5 text-xs font-bold border transition hover:opacity-85 flex flex-col items-center gap-0.5"
+                  style="background: var(--surface-soft); border-color: var(--border);">
+                  <span class="text-base">⏭️</span>
+                  <span>Pasar</span>
+                </button>
+                <button type="button" onclick="triageVote('${item.id}', 1, event)"
+                  class="rounded-2xl py-2.5 text-xs font-bold transition hover:opacity-95 flex flex-col items-center gap-0.5"
+                  style="background: var(--brand); color: var(--brand-fg);">
+                  <span class="text-base">❤️</span>
+                  <span>Me gusta</span>
+                </button>
+                <button type="button" onclick="triageVote('${item.id}', 2, event)"
+                  class="rounded-2xl py-2.5 text-xs font-bold transition hover:opacity-95 flex flex-col items-center gap-0.5"
+                  style="background: var(--accent); color: var(--accent-fg);">
+                  <span class="text-base">🔥</span>
+                  <span>¡La quiero!</span>
+                </button>
+              </div>
             </div>
           </div>
         </article>
       `;
+
+      setTimeout(() => renderTriageMiniMap(item), 30);
     }
 
     let triageTouchX = null;
@@ -2157,6 +2505,9 @@
         return;
       }
 
+      const prevItem = appData.listings.find(x => x.id === id);
+      if (prevItem) recordTriageUndo(prevItem, false);
+
       const voteField = currentWho === "lara" ? "lara_vote" : "lucas_vote";
       const patch = {
         stage: "descartado",
@@ -2177,6 +2528,9 @@
 
     async function restoreListing(id, e) {
       if (e) e.stopPropagation();
+      const prevItem = appData.listings.find(x => x.id === id);
+      if (prevItem) recordTriageUndo(prevItem, false);
+
       const voteField = currentWho === "lara" ? "lara_vote" : "lucas_vote";
       await patchItem(id, { stage: "nuevo", [voteField]: 0, discard_reasons: [], discard_note: "" }, true);
       showToast("Propiedad restaurada al radar ✅");
@@ -2340,8 +2694,9 @@
 
               <h3 class="text-sm font-editorial font-bold leading-snug line-clamp-2 mb-2">${escapeHtml(item.title)}</h3>
 
-              <!-- Key specs + Transparent score reasons (Point 4) -->
+              <!-- Key specs + Territorial Alerts + Transparent score reasons -->
               <div class="flex flex-wrap gap-1 mb-2.5 text-[10px]">
+                ${getTerritorialAlerts(item).map(a => `<span class="rounded-full px-2 py-0.5 font-extrabold ${a.cls}">${escapeHtml(a.label)}</span>`).join("")}
                 ${item.rooms ? `<span class="soft-surface rounded-full px-2 py-0.5 font-mono-num">${item.rooms} amb</span>` : ``}
                 ${item.area_total_m2 ? `<span class="soft-surface rounded-full px-2 py-0.5 font-mono-num">${Math.round(item.area_total_m2)} m²</span>` : ``}
                 ${item.has_outdoor ? `<span class="rounded-full px-2 py-0.5 font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🌿 ${escapeHtml(item.outdoor_type !== 'ninguno' ? item.outdoor_type : 'Verde')}</span>` : ``}
@@ -2434,11 +2789,10 @@
       const candidates = (appData.listings || [])
         .filter(x => x.stage !== "descartado")
         .sort((a, b) => {
-          const rankStage = s => (s === "visita" ? 4 : s === "contactado" ? 3 : s === "favorito" ? 2 : 0);
-          const ma = (isCoupleMatch(a) ? 5 : 0) + rankStage(a.stage) + (getMyVote(a) > 0 || getPartnerVote(a) > 0 ? 1 : 0);
-          const mb = (isCoupleMatch(b) ? 5 : 0) + rankStage(b.stage) + (getMyVote(b) > 0 || getPartnerVote(b) > 0 ? 1 : 0);
-          if (mb !== ma) return mb - ma;
-          return computeEffectiveScore(b) - computeEffectiveScore(a);
+          const rankStage = s => (s === "visita" ? 38 : s === "contactado" ? 28 : s === "favorito" ? 20 : 0);
+          const ma = (isCoupleMatch(a) ? 45 : 0) + rankStage(a.stage) + (getMyVote(a) > 0 || getPartnerVote(a) > 0 ? 14 : 0) + computeEffectiveScore(a);
+          const mb = (isCoupleMatch(b) ? 45 : 0) + rankStage(b.stage) + (getMyVote(b) > 0 || getPartnerVote(b) > 0 ? 14 : 0) + computeEffectiveScore(b);
+          return mb - ma;
         });
       compareIds = candidates.slice(0, 3).map(x => x.id);
       renderAll();
@@ -3663,6 +4017,102 @@
       }
     }
 
+    async function ensureHydroLoaded() {
+      if (hydroGeoJson) return hydroGeoJson;
+      const hydroUrls = location.protocol === "file:"
+        ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"]
+        : ["./hidrico_zona_norte.json?v=8", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"];
+      for (const hu of hydroUrls) {
+        try {
+          const hr = await fetch(hu);
+          if (hr.ok) {
+            hydroGeoJson = await hr.json();
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!hydroGeoJson) return null;
+      hydroFeaturesParsed = [];
+      for (const feat of (hydroGeoJson.features || [])) {
+        const nm = (feat.properties && feat.properties.name) || (feat.properties?.kind === "wetland" ? "Bañado / Humedal" : "Arroyo / Canal");
+        const kind = feat.properties?.kind || "waterway";
+        const g = feat.geometry || {};
+        let lines = [];
+        if (g.type === "LineString") lines = [g.coordinates];
+        else if (g.type === "MultiLineString") lines = g.coordinates;
+        else if (g.type === "Polygon") lines = g.coordinates ? [g.coordinates[0]] : [];
+        else if (g.type === "MultiPolygon") lines = (g.coordinates || []).map(p => p[0]).filter(Boolean);
+        for (const coords of lines) {
+          if (!coords || coords.length < 2) continue;
+          let minLon = 999, maxLon = -999, minLat = 999, maxLat = -999;
+          for (const pt of coords) {
+            if (pt[0] < minLon) minLon = pt[0];
+            if (pt[0] > maxLon) maxLon = pt[0];
+            if (pt[1] < minLat) minLat = pt[1];
+            if (pt[1] > maxLat) maxLat = pt[1];
+          }
+          hydroFeaturesParsed.push({ name: nm, kind, coords, minLon: minLon - 0.005, maxLon: maxLon + 0.005, minLat: minLat - 0.005, maxLat: maxLat + 0.005 });
+        }
+      }
+      return hydroGeoJson;
+    }
+
+    function pointInLatLonPoly(lat, lon, latLonCoords) {
+      let inside = false;
+      for (let i = 0, j = latLonCoords.length - 1; i < latLonCoords.length; j = i++) {
+        const yi = latLonCoords[i][0], xi = latLonCoords[i][1];
+        const yj = latLonCoords[j][0], xj = latLonCoords[j][1];
+        if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function getTerritorialAlerts(item) {
+      const alerts = [];
+      if (item.lat == null || item.lon == null) return alerts;
+      const lat = Number(item.lat), lon = Number(item.lon);
+      // 1. Cruce contra polígonos de Zonas de Precaución
+      for (const cz of CAUTION_POLYGONS) {
+        if (pointInLatLonPoly(lat, lon, cz.coords)) {
+          const shortName = cz.name.split("(")[0].trim();
+          alerts.push({
+            type: "caution",
+            label: `🟣 Zona Precaución: ${shortName}`,
+            cls: "bg-purple-500/20 text-purple-800 dark:text-purple-200"
+          });
+          break;
+        }
+      }
+      // 2. Cruce contra los 451 arroyos / bañados reales (solo cuando la calle es exacta)
+      if (item.geo_precision === "exact" && hydroFeaturesParsed.length > 0) {
+        let bestD = 99999;
+        let bestNm = "";
+        for (const hf of hydroFeaturesParsed) {
+          if (lon < hf.minLon || lon > hf.maxLon || lat < hf.minLat || lat > hf.maxLat) continue;
+          if (hf.kind === "wetland" && pointInRing(lon, lat, hf.coords)) {
+            bestD = 0;
+            bestNm = hf.name;
+            break;
+          }
+          const d = distToRingMeters(lon, lat, hf.coords);
+          if (d < bestD) {
+            bestD = d;
+            bestNm = hf.name;
+          }
+        }
+        if (bestD <= 135) {
+          alerts.push({
+            type: "hydro",
+            label: bestD === 0 ? `🌊 En ${bestNm}` : `🌊 ${bestNm} a ${Math.round(bestD)}m`,
+            cls: "bg-sky-500/20 text-sky-800 dark:text-sky-200"
+          });
+        }
+      }
+      return alerts;
+    }
+
     async function initOrRefreshRenabapMap() {
       const box = document.getElementById("renabap-map-box");
       if (!box || typeof L === "undefined") return;
@@ -3675,38 +4125,27 @@
         }).addTo(leafletMap);
 
         floodWmsLayer = L.layerGroup().addTo(leafletMap);
-        const hydroUrls = location.protocol === "file:"
-          ? ["https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"]
-          : ["./hidrico_zona_norte.json?v=8", "https://lukasval.github.io/crm-alquiler-nordelta/hidrico_zona_norte.json?v=8"];
-        (async () => {
-          for (const hu of hydroUrls) {
-            try {
-              const hr = await fetch(hu);
-              if (hr.ok) {
-                const hgeo = await hr.json();
-                L.geoJSON(hgeo, {
-                  style: (feat) => {
-                    const isWet = feat.properties && feat.properties.kind === "wetland";
-                    return isWet
-                      ? { color: "#0284C7", weight: 1.5, dashArray: "3 3", fillColor: "#38BDF8", fillOpacity: 0.42 }
-                      : { color: "#0284C7", weight: 6, opacity: 0.28 };
-                  },
-                  onEachFeature: (feat, layer) => {
-                    const nm = (feat.properties && feat.properties.name) || "Curso de agua / Bañado";
-                    const kindTxt = (feat.properties && feat.properties.kind === "wetland") ? "Bañado / Humedal" : "Río / Arroyo / Canal (franja ribereña anegable)";
-                    layer.bindPopup(`<strong>🌊 ${escapeHtml(nm)}</strong><br/><span style="font-size:11px;">${kindTxt}</span>`);
-                  }
-                }).addTo(floodWmsLayer);
-                L.geoJSON(hgeo, {
-                  filter: (feat) => feat.properties && feat.properties.kind === "waterway",
-                  style: { color: "#0369A1", weight: 1.8, opacity: 0.85 },
-                  interactive: false
-                }).addTo(floodWmsLayer);
-                break;
-              }
-            } catch (e) {}
-          }
-        })();
+        ensureHydroLoaded().then(hgeo => {
+          if (!hgeo || !floodWmsLayer) return;
+          L.geoJSON(hgeo, {
+            style: (feat) => {
+              const isWet = feat.properties && feat.properties.kind === "wetland";
+              return isWet
+                ? { color: "#0284C7", weight: 1.5, dashArray: "3 3", fillColor: "#38BDF8", fillOpacity: 0.42 }
+                : { color: "#0284C7", weight: 6, opacity: 0.28 };
+            },
+            onEachFeature: (feat, layer) => {
+              const nm = (feat.properties && feat.properties.name) || "Curso de agua / Bañado";
+              const kindTxt = (feat.properties && feat.properties.kind === "wetland") ? "Bañado / Humedal" : "Río / Arroyo / Canal (franja ribereña anegable)";
+              layer.bindPopup(`<strong>🌊 ${escapeHtml(nm)}</strong><br/><span style="font-size:11px;">${kindTxt}</span>`);
+            }
+          }).addTo(floodWmsLayer);
+          L.geoJSON(hgeo, {
+            filter: (feat) => feat.properties && feat.properties.kind === "waterway",
+            style: { color: "#0369A1", weight: 1.8, opacity: 0.85 },
+            interactive: false
+          }).addTo(floodWmsLayer);
+        }).catch(() => {});
 
         dangerLayer = L.layerGroup().addTo(leafletMap);
         for (const cz of CAUTION_POLYGONS) {
@@ -3882,12 +4321,13 @@
       }
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
       if (["input", "textarea", "select"].includes(tag)) return;
-      const anyModalOpen = ["detail-modal", "discard-modal", "manual-modal"].some(mid => {
+      const anyModalOpen = ["detail-modal", "discard-modal", "manual-modal", "all-photos-modal"].some(mid => {
         const el = document.getElementById(mid);
         return el && !el.classList.contains("hidden");
       });
       if (anyModalOpen) {
         if (e.key === "Escape") {
+          closeAllPhotosModal();
           closeDiscardModal();
           closeDetailModal();
           closeManualModal();
